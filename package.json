@@ -1,0 +1,21 @@
+{
+  "name": "obsidian-qualitative-studio",
+  "version": "1.3.0",
+  "description": "Plain-Markdown CAQDAS for desktop & mobile: hierarchical codebook tree with dry-run merge/split, analytical memos, synced audio/video waveform + .vtt/.srt transcript coding, co-occurrence heatmap, saturation curve, and REFI-QDA (.qdpx/.qdc).",
+  "main": "main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Asstrole/obsidian-qualitative-studio.git"
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "check": "node --check src/core/qda-core.js && node --check src/core/transcript-core.js && node --check src/core/qdpx-core.js && node --check src/ui/bento-svg.js && node --check src/ui/modals.js && node --check src/main.js",
+    "test": "node --test test/*.test.js",
+    "pii": "node scripts/pii-gate.mjs"
+  },
+  "author": "Asstrole",
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 330" width="920" height="330" role="img" aria-label="Qualitative Studio Workspace Preview: Codebook Tree, Synced Audio Waveform and Transcript, Co-Occurrence Heatmap and Saturation Plateau, and REFI-QDA Round-Trip">
+  <defs>
+    <linearGradient id="qs-hub" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e879f9"/>
+      <stop offset="1" stop-color="#a21caf"/>
+    </linearGradient>
+    <linearGradient id="qs-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="1" stop-color="#0b101b"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="919" height="329" rx="14" fill="#05070a" stroke="#24324a"/>
+  <!-- Top Bar -->
+  <rect x="18" y="16" width="54" height="33" rx="7" fill="#0b101b" stroke="#24324a"/>
+  <rect x="22" y="20" width="20" height="25" rx="5" fill="url(#qs-hub)"/>
+  <rect x="47" y="22" width="20" height="5" rx="2" fill="#e879f9" fill-opacity="0.7"/>
+  <rect x="47" y="30" width="20" height="5" rx="2" fill="#38bdf8" fill-opacity="0.7"/>
+  <rect x="47" y="38" width="20" height="5" rx="2" fill="#34d399" fill-opacity="0.7"/>
+  <text x="84" y="31" fill="#f8fafc" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700">Qualitative Studio — Plain-Markdown CAQDAS Workspace (Layer 1.5)</text>
+  <text x="84" y="47" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="11.5">100% offline · Desktop &amp; Mobile (isDesktopOnly: false) · Zero proprietary DBs · Native REFI-QDA 1.0 (.qdpx / .qdc)</text>
+  <rect x="774" y="20" width="128" height="24" rx="12" fill="#1e1b4b" stroke="#6366f1" stroke-opacity="0.6"/>
+  <circle cx="790" cy="32" r="4" fill="#8b5cf6"/>
+  <text x="802" y="36" fill="#e0e7ff" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="600">Aporia Atelier</text>
+
+  <!-- Panel 1: Codebook & Dry-Run Refactor -->
+  <rect x="18" y="64" width="214" height="248" rx="10" fill="url(#qs-panel)" stroke="#e879f9" stroke-opacity="0.45"/>
+  <text x="32" y="86" fill="#e879f9" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="700" letter-spacing="0.05em">TABS 1–2 · CODEBOOK &amp; MEMOS</text>
+  <text x="32" y="104" fill="#f1f5f9" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700">Tree, Merge &amp; Split</text>
+  <rect x="32" y="114" width="186" height="86" rx="6" fill="#0f172a" stroke="#334155"/>
+  <text x="42" y="133" fill="#f5d0fe" font-family="ui-monospace, monospace" font-size="10.5">▾ #authenticity (24)</text>
+  <text x="56" y="151" fill="#e9d5ff" font-family="ui-monospace, monospace" font-size="10.5">▾ /provenance (14)</text>
+  <text x="70" y="169" fill="#bae6fd" font-family="ui-monospace, monospace" font-size="10.5">· /adjuvant (8)</text>
+  <text x="56" y="187" fill="#a7f3d0" font-family="ui-monospace, monospace" font-size="10.5">· /contagion (10)</text>
+  <text x="32" y="220" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Reads ==highlights== &amp; &lt;mark&gt;</text>
+  <text x="32" y="237" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Drag-to-merge dry-run diff</text>
+  <text x="32" y="254" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Segment-level Split wizard</text>
+  <text x="32" y="271" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Protects YAML &amp; fenced code</text>
+  <text x="32" y="288" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• YAML + &gt; [!memo] reflexives</text>
+
+  <!-- Panel 2: Synced Audio/Video Waveform -->
+  <rect x="244" y="64" width="214" height="248" rx="10" fill="url(#qs-panel)" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="258" y="86" fill="#38bdf8" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="700" letter-spacing="0.05em">TAB 3 · MEDIA &amp; TRANSCRIPT</text>
+  <text x="258" y="104" fill="#f1f5f9" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700">Waveform &amp; .vtt / .srt</text>
+  <rect x="258" y="114" width="186" height="62" rx="6" fill="#0f172a" stroke="#334155"/>
+  <rect x="282" y="118" width="44" height="54" rx="3" fill="#e879f9" fill-opacity="0.2"/>
+  <rect x="356" y="118" width="52" height="54" rx="3" fill="#34d399" fill-opacity="0.2"/>
+  <line x1="270" y1="154" x2="270" y2="136" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  <line x1="280" y1="160" x2="280" y2="128" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  <line x1="290" y1="164" x2="290" y2="124" stroke="#e879f9" stroke-width="3" stroke-linecap="round"/>
+  <line x1="300" y1="158" x2="300" y2="130" stroke="#e879f9" stroke-width="3" stroke-linecap="round"/>
+  <line x1="310" y1="162" x2="310" y2="126" stroke="#e879f9" stroke-width="3" stroke-linecap="round"/>
+  <line x1="320" y1="152" x2="320" y2="138" stroke="#e879f9" stroke-width="3" stroke-linecap="round"/>
+  <line x1="330" y1="156" x2="330" y2="134" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  <line x1="340" y1="150" x2="340" y2="140" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  <line x1="350" y1="158" x2="350" y2="132" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  <line x1="360" y1="164" x2="360" y2="124" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="370" y1="166" x2="370" y2="122" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="380" y1="158" x2="380" y2="130" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="390" y1="160" x2="390" y2="128" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="400" y1="154" x2="400" y2="136" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="415" y1="152" x2="415" y2="138" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+  <line x1="428" y1="156" x2="428" y2="134" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+  <line x1="305" y1="116" x2="305" y2="174" stroke="#fbbf24" stroke-width="1.6"/>
+  <rect x="258" y="184" width="186" height="44" rx="5" fill="#1e293b"/>
+  <text x="266" y="200" fill="#fbbf24" font-family="ui-monospace, monospace" font-size="9.5">[00:02:14] Participant 04:</text>
+  <text x="266" y="216" fill="#e2e8f0" font-family="Inter, system-ui, sans-serif" font-size="10">Studio lineage anchors trust #adjuvant</text>
+  <text x="258" y="250" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Converts .vtt/.srt → Markdown</text>
+  <text x="258" y="267" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Click cue or band to seek audio</text>
+  <text x="258" y="284" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• 1-click non-duplicating tagger</text>
+
+  <!-- Panel 3: Co-Occurrence Matrix & Saturation -->
+  <rect x="470" y="64" width="214" height="248" rx="10" fill="url(#qs-panel)" stroke="#34d399" stroke-opacity="0.45"/>
+  <text x="484" y="86" fill="#34d399" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="700" letter-spacing="0.05em">TAB 4 · MATRIX &amp; SATURATION</text>
+  <text x="484" y="104" fill="#f1f5f9" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700">Jaccard &amp; Plateau SVG</text>
+  <rect x="484" y="114" width="84" height="74" rx="6" fill="#0f172a" stroke="#334155"/>
+  <rect x="492" y="122" width="20" height="16" rx="2" fill="#a21caf"/>
+  <rect x="516" y="122" width="20" height="16" rx="2" fill="#e879f9" fill-opacity="0.5"/>
+  <rect x="540" y="122" width="20" height="16" rx="2" fill="#334155"/>
+  <rect x="492" y="142" width="20" height="16" rx="2" fill="#e879f9" fill-opacity="0.5"/>
+  <rect x="516" y="142" width="20" height="16" rx="2" fill="#a21caf"/>
+  <rect x="540" y="142" width="20" height="16" rx="2" fill="#34d399" fill-opacity="0.6"/>
+  <rect x="492" y="162" width="20" height="16" rx="2" fill="#334155"/>
+  <rect x="516" y="162" width="20" height="16" rx="2" fill="#34d399" fill-opacity="0.6"/>
+  <rect x="540" y="162" width="20" height="16" rx="2" fill="#059669"/>
+  <rect x="576" y="114" width="94" height="74" rx="6" fill="#0f172a" stroke="#334155"/>
+  <polyline points="584,176 600,156 616,142 632,134 648,132 662,132" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="632" cy="134" r="3" fill="#fbbf24"/>
+  <text x="584" y="128" fill="#a7f3d0" font-family="Inter, system-ui, sans-serif" font-size="9" font-weight="600">Plateau @ N=9</text>
+  <text x="484" y="212" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Segment or Document Jaccard</text>
+  <text x="484" y="229" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Click tile → inspect quotes</text>
+  <text x="484" y="246" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Guest et al. plateau detector</text>
+  <text x="484" y="263" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• RFC-4180 CSV excerpt matrix</text>
+
+  <!-- Panel 4: REFI-QDA (.qdpx / .qdc) -->
+  <rect x="696" y="64" width="206" height="248" rx="10" fill="url(#qs-panel)" stroke="#f472b6" stroke-opacity="0.45"/>
+  <text x="710" y="86" fill="#f472b6" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="700" letter-spacing="0.05em">TAB 5 · REFI-QDA 1.0</text>
+  <text x="710" y="104" fill="#f1f5f9" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700">.qdpx &amp; .qdc Round-Trip</text>
+  <rect x="710" y="114" width="178" height="74" rx="6" fill="#0f172a" stroke="#334155"/>
+  <text x="722" y="135" fill="#fbcfe8" font-family="ui-monospace, monospace" font-size="10">project.qde (QDA-XML 1.0)</text>
+  <text x="722" y="153" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10">sources/*.txt (UTF-8 exact)</text>
+  <text x="722" y="171" fill="#a7f3d0" font-family="Inter, system-ui, sans-serif" font-size="10">NVivo · ATLAS.ti · MAXQDA</text>
+  <text x="710" y="212" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Pure-JS CRC-32 ZIP engine</text>
+  <text x="710" y="229" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Exact codepoint offset slices</text>
+  <text x="710" y="246" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Dry-run import preview modal</text>
+  <text x="710" y="263" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="10.5">• Reconstructs coded Markdown</text>
+</svg>

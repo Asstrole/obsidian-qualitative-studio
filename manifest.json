@@ -1,0 +1,10 @@
+{
+  "id": "qualitative-studio",
+  "name": "Qualitative Studio",
+  "version": "1.3.0",
+  "minAppVersion": "1.5.0",
+  "description": "Plain-Markdown CAQDAS for desktop & mobile: hierarchical codebook tree with dry-run merge/split, analytical memos, synced audio/video waveform + .vtt/.srt transcript coding, co-occurrence heatmap, saturation curve, and REFI-QDA (.qdpx/.qdc).",
+  "author": "Asstrole",
+  "authorUrl": "https://github.com/Asstrole",
+  "isDesktopOnly": false
+}
