@@ -403,7 +403,15 @@ class QualitativeStudioView extends ItemView {
       });
     }
 
-    // Unified Header (76x46 Bento + L1.5 CAQDAS micro-pill under Bento + ALL-CAPS Fuchsia Title + [<-][->] | [Suite Button Bar] beneath title)
+    // Unified Header (76x46 Bento + L1.5 CAQDAS micro-pill under Bento + ALL-CAPS Fuchsia Title + [<-][->] [Path Chip] beneath title)
+    const qsIncFolders = parseCsvFolders(this.plugin.settings.includeFolders);
+    const qsActiveFolder = normalizePath(
+      this.activeTab === "memos"
+        ? this.plugin.settings.memosFolder || "_QDA_Memos"
+        : this.activeTab === "refiqda"
+        ? this.plugin.settings.exportsFolder || "_QDA_Exports"
+        : qsIncFolders[0] || this.plugin.settings.exportsFolder || "_QDA_Exports"
+    );
     const header = contentEl.createDiv({ cls: "qs-header" });
     const uhead = renderUnifiedHeader(header, this.app, {
       variant: "workspace",
@@ -415,6 +423,7 @@ class QualitativeStudioView extends ItemView {
       selfTarget: "qualitative-studio",
       bentoSvg: renderStudioLogoBentoSVG(theme),
       title: "Qualitative Studio",
+      pathChip: { path: qsActiveFolder, label: qsActiveFolder + "/", icon: "folder" },
       navView: this,
     });
 
