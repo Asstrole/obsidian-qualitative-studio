@@ -471,7 +471,7 @@ class QualitativeStudioView extends ItemView {
     mountGuideQuestionIcon(guideBtn, 14);
     setTip(guideBtn, "Open 60-Second Qualitative Studio CAQDAS & REFI-QDA Guide", "bottom");
     guideBtn.addEventListener("click", () => {
-      openModalInWindow(new QualitativeStudioQuickGuideModal(this.app, this.plugin), guideBtn);
+      openModalInWindow(new QualitativeStudioQuickGuideModal(this.app, this.plugin, this.activeTab || "codebook"), guideBtn);
     });
     appendAporiaAtelierMark(acts, "Qualitative Studio", theme, { iconOnly: true });
 
@@ -486,7 +486,7 @@ class QualitativeStudioView extends ItemView {
           sourcePluginId: "qualitative-studio",
           sourcePluginName: "Qualitative Studio",
           activeTab: this.activeTab || "codebook",
-          onOpenGuide: () => openModalInWindow(new QualitativeStudioQuickGuideModal(this.app, this.plugin), moreBtn),
+          onOpenGuide: () => openModalInWindow(new QualitativeStudioQuickGuideModal(this.app, this.plugin, this.activeTab || "codebook"), moreBtn),
           items: [
             {
               title: "Rescan vault index",

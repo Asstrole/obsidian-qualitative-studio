@@ -9,7 +9,7 @@ function getTheme(el) {
   return doc && doc.body && doc.body.classList.contains("theme-light") ? "light" : "dark";
 }
 
-function renderStudioModalHeader(contentEl, titleText, labelText, theme) {
+function renderStudioModalHeader(contentEl, titleText, labelText, theme, opts = {}) {
   const modalEl = contentEl.closest(".modal");
   if (modalEl) {
     const nativeHeader = modalEl.querySelector(".modal-header");
@@ -39,6 +39,27 @@ function renderStudioModalHeader(contentEl, titleText, labelText, theme) {
       compact: true,
       sourcePluginId: "qualitative-studio",
       sourcePluginName: labelText || titleText,
+    });
+  }
+  if (!opts.hideHelp && pipeUi && typeof pipeUi.openStudioGuideModal === "function") {
+    const helpBtn = cluster.createEl("button", {
+      type: "button",
+      cls: "aa-guide-icon-btn is-compact",
+      attr: {
+        "aria-label": `Open Qualitative Studio Guide (${labelText || titleText})`,
+        "data-tooltip-position": "bottom",
+      },
+    });
+    if (typeof pipeUi.mountGuideQuestionIcon === "function") {
+      pipeUi.mountGuideQuestionIcon(helpBtn, 13);
+    } else {
+      helpBtn.textContent = "?";
+    }
+    helpBtn.addEventListener("click", () => {
+      pipeUi.openStudioGuideModal(appRef, "qualitative-studio", {
+        initialTab: opts.helpTab || "codebook",
+        sourceEl: helpBtn,
+      });
     });
   }
   appendAporiaAtelierMark(cluster, labelText || titleText, theme, { iconOnly: true, inModal: true });
@@ -126,7 +147,7 @@ class CodeRenameMergeModal extends Modal {
     contentEl.empty();
     const theme = getTheme(contentEl);
 
-    renderStudioModalHeader(contentEl, `Rename or merge #${this.opts.sourceCode}`, "Rename or Merge Code", theme);
+    renderStudioModalHeader(contentEl, `Rename or merge #${this.opts.sourceCode}`, "Rename or Merge Code", theme, { helpTab: "refactor" });
 
     contentEl.createDiv({
       cls: "qs-muted",
@@ -389,7 +410,7 @@ class CodeSplitModal extends Modal {
     const theme = getTheme(contentEl);
     this._syncSegmentAssignments();
 
-    renderStudioModalHeader(contentEl, `Split #${this.opts.sourceCode}`, "Split Code", theme);
+    renderStudioModalHeader(contentEl, `Split #${this.opts.sourceCode}`, "Split Code", theme, { helpTab: "refactor" });
 
     if (this.usingSubtreeFallback) {
       contentEl.createDiv({
@@ -655,7 +676,7 @@ class NewMemoModal extends Modal {
     contentEl.empty();
     const theme = getTheme(contentEl);
 
-    renderStudioModalHeader(contentEl, "New analytical memo", "New Analytical Memo", theme);
+    renderStudioModalHeader(contentEl, "New analytical memo", "New Analytical Memo", theme, { helpTab: "memos" });
 
     const form = contentEl.createDiv({ cls: "qs-modal-form" });
     form.createEl("label", { cls: "qs-field-label", text: "Memo title" });
@@ -712,7 +733,7 @@ class QuickCodeSelectionModal extends Modal {
     contentEl.empty();
     const theme = getTheme(contentEl);
 
-    renderStudioModalHeader(contentEl, this.opts.title || "Apply qualitative code", "Apply Code", theme);
+    renderStudioModalHeader(contentEl, this.opts.title || "Apply qualitative code", "Apply Code", theme, { helpTab: "register-code" });
 
     const form = contentEl.createDiv({ cls: "qs-modal-form" });
     form.createEl("label", { cls: "qs-field-label", text: "Code path (#parent/child)" });
@@ -770,7 +791,7 @@ class QdpxImportPreviewModal extends Modal {
     const theme = getTheme(contentEl);
     const parsed = this.opts.parsed;
 
-    renderStudioModalHeader(contentEl, `Import REFI-QDA: ${parsed.projectName}`, "REFI-QDA Import Preview", theme);
+    renderStudioModalHeader(contentEl, `Import REFI-QDA: ${parsed.projectName}`, "REFI-QDA Import Preview", theme, { helpTab: "refiqda" });
 
     const stats = parsed.stats || {};
     const list = contentEl.createDiv({ cls: "qs-preview-box" });
@@ -862,7 +883,7 @@ class QualitativeStudioQuickGuideModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     const theme = getTheme(contentEl);
-    renderStudioModalHeader(contentEl, "Qualitative Studio — Plain-Markdown CAQDAS Guide", "Qualitative Studio Guide", theme);
+    renderStudioModalHeader(contentEl, "Qualitative Studio — Plain-Markdown CAQDAS Guide", "Qualitative Studio Guide", theme, { hideHelp: true });
 
     const tabs = [
       { id: "anatomy", label: "Visual Anatomy" },
@@ -1000,36 +1021,8 @@ class IrbShieldModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     const theme = getTheme(contentEl);
-    const head = renderStudioModalHeader(contentEl, "IRB Pseudonymization & Redaction Shield", "IRB Shield", theme);
-    const helpBtn = head.createEl("button", {
-      type: "button",
-      cls: "aa-guide-icon-btn is-compact",
-      attr: { "aria-label": "Toggle IRB Pseudonymization Shield Guide" },
-    });
-    require("./pipeline-guide-ui.js").mountGuideQuestionIcon(helpBtn, 13);
-    const aaMark = head.querySelector(".qs-aa-mark");
-    const rightCluster =
-      (aaMark && aaMark.parentNode) ||
-      head.querySelector(".qs-modal-brand-cluster") ||
-      head.querySelector(".aa-uhead-right") ||
-      head;
-    if (aaMark && aaMark.parentNode === rightCluster) rightCluster.insertBefore(helpBtn, aaMark);
-    else rightCluster.appendChild(helpBtn);
-
+    renderStudioModalHeader(contentEl, "IRB Pseudonymization & Redaction Shield", "IRB Shield", theme, { helpTab: "refiqda" });
     const store = await this.plugin.loadIrbStore();
-    helpBtn.addEventListener("click", () => {
-      const pipeUi = require("./pipeline-guide-ui.js");
-      if (pipeUi && typeof pipeUi.openStudioGuideModal === "function") {
-        pipeUi.openStudioGuideModal(this.app, "qualitative-studio", {
-          initialTab: "irb-qdpx",
-          sourceEl: helpBtn,
-        });
-        return;
-      }
-      this.showHelp = !this.showHelp;
-      helpBtn.classList.toggle("is-active", this.showHelp);
-      renderBody();
-    });
     const renderBody = () => {
       bodyEl.empty();
       if (this.showHelp) {
