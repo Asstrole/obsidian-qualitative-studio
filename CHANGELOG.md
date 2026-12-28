@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.1] - 2026-12-28
+
+- Expanded 8-tab button-complete Qualitative Studio Visual Guide (`0` SVG overflows), `[?]` header buttons & tab routing on Register Code and Rename/Merge modals, zero-`:has()` CSS deduplication, and unified 2-tier Aporia Orb menu.
+
 ## [1.3.0] - 2026-12-25
 
 - **Modal Header Parent Guard, IRB Punctuation-Variant Shield & Shared-Core Sync (`2026-12-26`):** Guarded unified header insertion via `aaMark.parentNode.insertBefore`, synced punctuation-variant (`_`, `.`, `-`, apostrophe) IRB pseudonym boundary matching in `irb-shield-core.js`, and synced `pipeline-guide-core.js`, `pipeline-guide-ui.js`, and unified header CSS.
