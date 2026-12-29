@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.2] - 2026-12-29
+
+- Direct 1-click Zotero Desktop → Qualitative Studio (`L1.5`) & Empirical × Literature Triangulation deep-link bridge (`obsidian://aporia-atelier?target=qualitative-studio`).
+
 ## [1.3.1] - 2026-12-28
 
 - Expanded 8-tab button-complete Qualitative Studio Visual Guide (`0` SVG overflows), `[?]` header buttons & tab routing on Register Code and Rename/Merge modals, zero-`:has()` CSS deduplication, and unified 2-tier Aporia Orb menu.
