@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.4] - 2026-12-29
+
+- Synced 18-repository Pipeline Guide & Suite Doctor catalog with full `zotero-qualitative-studio` (`v1.0.0`) parity metadata, `.mod-top` frameless sidebar window-controls clearance, every-click path-chip Explorer spotlight, and calibrated Aporia Violet scrollbars across codebook and segment panes.
+
 ## [1.3.3] - 2026-12-29
 
 - Host-window focus activation when launching Qualitative Studio (`L1.5`) from Zotero Desktop's main menu or `[Orb] Atelier` column.

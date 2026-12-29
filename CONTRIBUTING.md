@@ -23,7 +23,7 @@ npm test
 - Keep `src/core/qda-core.js`, `src/core/qdpx-core.js`, and shared `src/core/irb-shield-core.js` (`5`-way `cmp -s`) pure JavaScript (`isDesktopOnly: false`, zero Node built-ins, zero regex lookbehinds).
 - Always enforce dry-run diff confirmation and live vault re-reads before executing Rename, Merge, or Split codebook refactorings, strictly skipping YAML frontmatter (outside `qs_codes`), fenced code blocks, and inline code.
 - Keep `_IRB_Key_Local_Only/pseudonyms.json` fail-closed across all `.qdpx`, `.qdc`, `.csv`, and Triangulation exports.
-- **Shared Module Byte-Parity (`cmp -s`):** Shared pure-JS cores and cross-app `pipeline-guide-*` modules across the 16-repository Aporia Atelier suite must remain byte-identical across every consuming repository and pass all unit tests + Zero-PII checks before opening a pull request.
+- **Shared Module Byte-Parity (`cmp -s`):** Shared pure-JS cores and cross-app `pipeline-guide-*` modules across the 18-repository Aporia Atelier suite must remain byte-identical across every consuming repository and pass all unit tests + Zero-PII checks before opening a pull request.
 
 ## Pull Requests
 
