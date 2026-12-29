@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.3] - 2026-12-29
+
+- Host-window focus activation when launching Qualitative Studio (`L1.5`) from Zotero Desktop's main menu or `[Orb] Atelier` column.
+
 ## [1.3.2] - 2026-12-29
 
 - Direct 1-click Zotero Desktop → Qualitative Studio (`L1.5`) & Empirical × Literature Triangulation deep-link bridge (`obsidian://aporia-atelier?target=qualitative-studio`).
