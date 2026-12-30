@@ -106,3 +106,37 @@ test("W3-RG-01: IRB Shield rejects __proto__/constructor/prototype keys pre-fold
   const paddedRes = irb.scrubTextWithShield("Notes from Jane Doe.", paddedStore);
   assert.equal(paddedRes.text, "Notes from [P01].");
 });
+
+test("B6-S1-F02 & B6-S2-F03: IRB Shield scrubs tokens glued to digits, camelCase & @citekeys while protecting English words", () => {
+  const store = irb.normalizePseudonymStore({
+    enabled: true,
+    realToPseudo: {
+      Dillion: "P-DILL-03",
+      Newman: "P-ALPHA-01",
+      Maria: "P-BETA-02",
+      Ann: "P-GAMMA-04",
+    },
+  });
+  const probes = [
+    ["Paper01_Dillion2026 (coder-alice).md", "Paper01_P-DILL-032026 (coder-alice).md"],
+    ["Newman2019", "P-ALPHA-012019"],
+    ["@dillionPsychologyArtisticAuthenticity2026", "@P-DILL-03PsychologyArtisticAuthenticity2026"],
+    ["paperDillion2026", "paperP-DILL-032026"],
+    ["01Dillion_notes.md", "01P-DILL-03_notes.md"],
+    ["Interview_Maria2025.md", "Interview_P-BETA-022025.md"],
+    ["Dillion_2026 and Dillion 2026", "P-DILL-03_2026 and P-DILL-03 2026"],
+  ];
+  for (const [input, expected] of probes) {
+    const out = irb.scrubTextWithShield(input, store);
+    assert.equal(out.text, expected, `probe failed for: ${input}`);
+    assert.equal(/dillion|newman|maria/i.test(out.text), false, `real token leaked in: ${out.text}`);
+  }
+  // False-positive guard: short name "Ann" must NOT mangle "Annual", "Mann", or "ANNOTATION",
+  // while still scrubbing "@annPsychology2026" and "Ann2026".
+  const fp = irb.scrubTextWithShield("Annual report by Mann (ANNOTATION) vs @annPsychology2026 and Ann2026.", store);
+  assert.equal(fp.text, "Annual report by Mann (ANNOTATION) vs @P-GAMMA-04Psychology2026 and P-GAMMA-042026.");
+  // Guard when pseudonym itself embeds stem (e.g. P-NEWMAN-01): containsUnscrubbedRealEntities must not false-trip on already-scrubbed output
+  const selfStemStore = irb.normalizePseudonymStore({ enabled: true, realToPseudo: { Newman: "P-NEWMAN-01" } });
+  assert.equal(irb.containsUnscrubbedRealEntities("P-NEWMAN-012019", selfStemStore), false);
+  assert.equal(irb.containsUnscrubbedRealEntities("Newman2019", selfStemStore), true);
+});

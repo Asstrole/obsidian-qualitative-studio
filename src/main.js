@@ -1751,10 +1751,11 @@ class QualitativeStudioView extends ItemView {
         resizerEl.addClass("is-dragging");
         const startY = ev.clientY;
         const startH = Math.max(minPx, Math.round(targetEl.getBoundingClientRect().height));
+        const effMaxPx = Math.max(maxPx, startH + 450);
         let latest = startH;
         let finished = false;
         const onMove = (mEv) => {
-          latest = Math.max(minPx, Math.min(maxPx, Math.round(startH + (mEv.clientY - startY))));
+          latest = Math.max(minPx, Math.min(effMaxPx, Math.round(startH + (mEv.clientY - startY))));
           applySavedHeight(targetEl, latest);
         };
         const teardown = (commit) => {
