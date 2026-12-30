@@ -30,6 +30,8 @@ const {
   installSuiteMultiWindowMenuGuard,
   teardownSuiteMultiWindowMenuGuard,
   stageUniversalShareKitAssets,
+  openAporiaChartLightbox,
+  enhanceAporiaChartStage,
   renderUnifiedHeader,
   pipeCore,
 } = require("./ui/pipeline-guide-ui.js");
@@ -75,6 +77,9 @@ const DEFAULT_SETTINGS = {
   analyticsSplitPct: 50,
   analyticsHeatmapSplitPct: 54,
   analyticsSatSplitPct: 56,
+  analyticsCardHeights: {},
+  analyticsHeatmapTopPx: 0,
+  analyticsSatTopPx: 0,
   codebookSplitPct: 31,
   triangulationSplitPct: 45,
 };
@@ -1654,13 +1659,16 @@ class QualitativeStudioView extends ItemView {
       });
     }
     const resetLayoutBtn = layoutItems.createEl("button", { type: "button", cls: "qs-btn", text: "Reset layout" });
-    setTip(resetLayoutBtn, "Restore default card order and 50/50 divider splits");
+    setTip(resetLayoutBtn, "Restore default card order, 50/50 column splits, and auto card heights");
     resetLayoutBtn.addEventListener("click", () => {
       this.plugin.settings.analyticsLayout = "bento";
       this.plugin.settings.analyticsCardOrder = ["heatmap", "saturation", "sankey"];
       this.plugin.settings.analyticsSplitPct = 50;
       this.plugin.settings.analyticsHeatmapSplitPct = 54;
       this.plugin.settings.analyticsSatSplitPct = 56;
+      this.plugin.settings.analyticsCardHeights = {};
+      this.plugin.settings.analyticsHeatmapTopPx = 0;
+      this.plugin.settings.analyticsSatTopPx = 0;
       void this.plugin.saveSettings();
       this.render();
     });
@@ -1701,6 +1709,67 @@ class QualitativeStudioView extends ItemView {
           }
           if (commit) {
             this.plugin.settings[settingKey] = latest;
+            void this.plugin.saveSettings();
+          }
+        };
+        const onUp = () => teardown(true);
+        const onCancel = () => teardown(true);
+        const forceAbort = () => teardown(false);
+        this._activeSplitterCleanup = forceAbort;
+        doc.addEventListener("pointermove", onMove);
+        doc.addEventListener("pointerup", onUp);
+        doc.addEventListener("pointercancel", onCancel);
+        if (win) win.addEventListener("blur", onCancel);
+      });
+    };
+
+    // Helper: attach pointer-draggable horizontal splitter for card & inner pane heights
+    const applySavedHeight = (targetEl, savedPx) => {
+      const n = Number(savedPx) || 0;
+      if (n >= 140) {
+        targetEl.style.setProperty("--qs-custom-h", `${Math.round(n)}px`);
+        targetEl.addClass("has-custom-h");
+      } else {
+        targetEl.style.removeProperty("--qs-custom-h");
+        targetEl.removeClass("has-custom-h");
+      }
+    };
+
+    const attachHorizontalSplitter = (resizerEl, targetEl, minPx, maxPx, getSavedFn, setSavedFn) => {
+      applySavedHeight(targetEl, getSavedFn());
+      resizerEl.addEventListener("dblclick", () => {
+        applySavedHeight(targetEl, 0);
+        setSavedFn(0);
+        void this.plugin.saveSettings();
+      });
+      resizerEl.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        this.cleanupActiveSplitter();
+        const doc = resizerEl.ownerDocument;
+        if (!doc) return;
+        const win = doc.defaultView;
+        resizerEl.addClass("is-dragging");
+        const startY = ev.clientY;
+        const startH = Math.max(minPx, Math.round(targetEl.getBoundingClientRect().height));
+        let latest = startH;
+        let finished = false;
+        const onMove = (mEv) => {
+          latest = Math.max(minPx, Math.min(maxPx, Math.round(startH + (mEv.clientY - startY))));
+          applySavedHeight(targetEl, latest);
+        };
+        const teardown = (commit) => {
+          if (finished) return;
+          finished = true;
+          resizerEl.removeClass("is-dragging");
+          doc.removeEventListener("pointermove", onMove);
+          doc.removeEventListener("pointerup", onUp);
+          doc.removeEventListener("pointercancel", onCancel);
+          if (win) win.removeEventListener("blur", onCancel);
+          if (this._activeSplitterCleanup === forceAbort) {
+            this._activeSplitterCleanup = null;
+          }
+          if (commit) {
+            setSavedFn(latest);
             void this.plugin.saveSettings();
           }
         };
@@ -1769,18 +1838,100 @@ class QualitativeStudioView extends ItemView {
       { plateauWindow: this.plugin.settings.saturationWindow }
     );
     const sankeyModel = qdaCore.buildCodebookEvolutionSankeyModel(this.plugin.auditTrailEntries || [], idx.codeTree);
-    const sankeySvg = qdaCore.renderCodebookEvolutionSankeySVG(sankeyModel, { theme, width: 1080 });
+    const sankeySvg = qdaCore.renderCodebookEvolutionSankeySVG(sankeyModel, { theme });
+
+    const saveChartSvgToExports = async (baseSlug, svgContent, label) => {
+      await this.plugin.ensureFolder(this.plugin.settings.exportsFolder);
+      const dateISO = new Date().toISOString().slice(0, 10);
+      const outPath = normalizePath(`${this.plugin.settings.exportsFolder}/${baseSlug}-${dateISO}.svg`);
+      const scrubbed = typeof this.plugin.scrubExportText === "function"
+        ? await this.plugin.scrubExportText(svgContent)
+        : svgContent;
+      const existing = this.app.vault.getAbstractFileByPath(outPath);
+      if (existing instanceof TFile) await this.app.vault.modify(existing, scrubbed);
+      else await this.app.vault.create(outPath, scrubbed);
+      showWindowAwareNotice(container.ownerDocument, `💾 Exported ${label} to ${outPath}`, 3000);
+    };
+
+    const appendChartHeaderControls = (hostRow, chartSpec, getStageEl) => {
+      const lbBtn = hostRow.createEl("button", { type: "button", cls: "qs-btn qs-chart-act-btn", text: "⤢ Lightbox" });
+      setTip(lbBtn, `Pop out ${chartSpec.title} in interactive full-screen Lightbox (zoom, pan, Slate/Paper, 2× PNG)`);
+      lbBtn.addEventListener("click", () => {
+        openAporiaChartLightbox(this.app, {
+          title: chartSpec.title,
+          fileNameBase: chartSpec.fileNameBase,
+          stageId: "l15",
+          collection: "Qualitative Studio",
+          getSvgForTheme: chartSpec.getSvgForTheme,
+          sourceEl: getStageEl() || lbBtn,
+          targetDoc: container.ownerDocument,
+        });
+      });
+
+      const svgBtn = hostRow.createEl("button", {
+        type: "button",
+        cls: chartSpec.ctaExport ? "qs-btn mod-cta" : "qs-btn qs-chart-act-btn",
+        text: chartSpec.exportLabel || "💾 .svg",
+      });
+      setTip(svgBtn, `Save IRB-scrubbed ${chartSpec.title} (.svg) to ${this.plugin.settings.exportsFolder}/`);
+      svgBtn.addEventListener("click", () => {
+        const curSvg = chartSpec.getSvgForTheme(getTheme(container), { fullLabels: true });
+        void saveChartSvgToExports(chartSpec.fileNameBase, curSvg, chartSpec.title);
+      });
+
+      const kitBtn = hostRow.createEl("button", { type: "button", cls: "qs-btn qs-chart-act-btn is-share-kit", text: "🎁 + Share Kit" });
+      setTip(kitBtn, `Stage ${chartSpec.title} (.svg) in the Universal Share Kit Cart`);
+      kitBtn.addEventListener("click", () => {
+        const curSvg = chartSpec.getSvgForTheme(getTheme(container), { fullLabels: true });
+        void stageUniversalShareKitAssets(
+          this.app,
+          [
+            {
+              id: `qs-chart::${chartSpec.fileNameBase}`,
+              title: chartSpec.title,
+              fileName: `${chartSpec.fileNameBase}.svg`,
+              ext: ".svg",
+              stageId: "l15",
+              collection: "Qualitative Studio",
+              content: curSvg,
+            },
+          ],
+          { sourceDoc: container.ownerDocument }
+        );
+      });
+    };
+
+    const getCardHeightMap = () => {
+      if (!this.plugin.settings.analyticsCardHeights || typeof this.plugin.settings.analyticsCardHeights !== "object") {
+        this.plugin.settings.analyticsCardHeights = {};
+      }
+      return this.plugin.settings.analyticsCardHeights;
+    };
 
     const buildCard = (host, cardId) => {
-      const panel = host.createDiv({ cls: `qs-panel qs-analytics-card${curLayout === "stacked" ? " is-v-resizable" : ""}` });
+      const panel = host.createDiv({ cls: "qs-panel qs-analytics-card" });
       panel.dataset.analyticsCard = cardId;
 
       if (cardId === "heatmap") {
+        const hmSpec = {
+          title: "Code Co-Occurrence Heatmap",
+          fileNameBase: "code-cooccurrence-heatmap",
+          stageId: "l15",
+          collection: "Qualitative Studio",
+          getSvgForTheme: (th, o) =>
+            qdaCore.renderCooccurrenceHeatmapSVG(matrix, {
+              theme: th,
+              fullLabels: Boolean(o && o.fullLabels),
+            }),
+        };
+        let hmHost = null;
         const head = panel.createDiv({ cls: "qs-panel-head" });
         const titleRow = head.createDiv({ cls: "qs-card-title-group" });
         const grip = titleRow.createSpan({ cls: "qs-drag-grip", text: "⋮⋮" });
         titleRow.createSpan({ cls: "qs-panel-title", text: "Code co-occurrence heatmap" });
-        head.createSpan({ cls: "qs-badge", text: `${matrix.codes.length} codes · max ${matrix.maxCount || 0}` });
+        titleRow.createSpan({ cls: "qs-badge", text: `${matrix.codes.length} codes · max ${matrix.maxCount || 0}` });
+        const headActs = head.createDiv({ cls: "qs-chip-row" });
+        appendChartHeaderControls(headActs, hmSpec, () => hmHost);
         wireCardDrag(panel, cardId, grip);
 
         const useSplit = curLayout === "bento";
@@ -1789,8 +1940,9 @@ class QualitativeStudioView extends ItemView {
           const hmPct = Number(this.plugin.settings.analyticsHeatmapSplitPct) || 54;
           split.style.setProperty("--qs-split-left", `${hmPct}%`);
           const leftPane = split.createDiv({ cls: "qs-analytics-pane" });
-          const hmHost = leftPane.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
+          hmHost = leftPane.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
           appendSafeSvg(hmHost, qdaCore.renderCooccurrenceHeatmapSVG(matrix, { theme }));
+          enhanceAporiaChartStage(this.app, hmHost, hmSpec);
 
           const resizer = split.createDiv({ cls: "qs-v-resizer" });
           setTip(resizer, "Drag to resize Heatmap / Pair Inspector (double-click to reset)");
@@ -1799,8 +1951,23 @@ class QualitativeStudioView extends ItemView {
           const rightPane = split.createDiv({ cls: "qs-analytics-pane qs-inspector-pane" });
           this.renderHeatmapInspector(rightPane, hmHost, matrix, idx);
         } else {
-          const hmHost = panel.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
+          hmHost = panel.createDiv({ cls: "qs-svg-wrap qs-svg-fluid qs-inner-resizable" });
           appendSafeSvg(hmHost, qdaCore.renderCooccurrenceHeatmapSVG(matrix, { theme }));
+          enhanceAporiaChartStage(this.app, hmHost, hmSpec);
+
+          const innerResizer = panel.createDiv({ cls: "qs-h-resizer is-inner" });
+          setTip(innerResizer, "Drag to adjust Heatmap height above Pair Inspector (double-click to reset)");
+          attachHorizontalSplitter(
+            innerResizer,
+            hmHost,
+            180,
+            1100,
+            () => Number(this.plugin.settings.analyticsHeatmapTopPx) || 0,
+            (val) => {
+              this.plugin.settings.analyticsHeatmapTopPx = val;
+            }
+          );
+
           const insp = panel.createDiv({ cls: "qs-inspector-pane" });
           this.renderHeatmapInspector(insp, hmHost, matrix, idx);
         }
@@ -1808,16 +1975,26 @@ class QualitativeStudioView extends ItemView {
       }
 
       if (cardId === "saturation") {
+        const satSpec = {
+          title: "Theoretical Saturation Curve",
+          fileNameBase: "theoretical-saturation-curve",
+          stageId: "l15",
+          collection: "Qualitative Studio",
+          getSvgForTheme: (th) => qdaCore.renderSaturationCurveSVG(curve, { theme: th }),
+        };
+        let satHost = null;
         const head = panel.createDiv({ cls: "qs-panel-head" });
         const titleRow = head.createDiv({ cls: "qs-card-title-group" });
         const grip = titleRow.createSpan({ cls: "qs-drag-grip", text: "⋮⋮" });
         titleRow.createSpan({ cls: "qs-panel-title", text: "Theoretical saturation curve" });
-        head.createSpan({
+        titleRow.createSpan({
           cls: `qs-badge ${curve.plateauReached ? "is-ok" : "is-warn"}`,
           text: curve.plateauReached
             ? `Plateau reached @ doc #${curve.plateauAtDocIndex}`
             : `Active discovery (${curve.totalUniqueCodes} codes · ${curve.totalDocuments} docs)`,
         });
+        const headActs = head.createDiv({ cls: "qs-chip-row" });
+        appendChartHeaderControls(headActs, satSpec, () => satHost);
         wireCardDrag(panel, cardId, grip);
 
         const renderSatTable = (target) => {
@@ -1857,8 +2034,9 @@ class QualitativeStudioView extends ItemView {
           const satPct = Number(this.plugin.settings.analyticsSatSplitPct) || 56;
           split.style.setProperty("--qs-split-left", `${satPct}%`);
           const leftPane = split.createDiv({ cls: "qs-analytics-pane" });
-          const satHost = leftPane.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
+          satHost = leftPane.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
           appendSafeSvg(satHost, qdaCore.renderSaturationCurveSVG(curve, { theme }));
+          enhanceAporiaChartStage(this.app, satHost, satSpec);
 
           const resizer = split.createDiv({ cls: "qs-v-resizer" });
           setTip(resizer, "Drag to resize Saturation Curve / Novelty Table (double-click to reset)");
@@ -1867,14 +2045,39 @@ class QualitativeStudioView extends ItemView {
           const rightPane = split.createDiv({ cls: "qs-analytics-pane" });
           renderSatTable(rightPane);
         } else {
-          const satHost = panel.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
+          satHost = panel.createDiv({ cls: "qs-svg-wrap qs-svg-fluid qs-inner-resizable" });
           appendSafeSvg(satHost, qdaCore.renderSaturationCurveSVG(curve, { theme }));
+          enhanceAporiaChartStage(this.app, satHost, satSpec);
+
+          const innerResizer = panel.createDiv({ cls: "qs-h-resizer is-inner" });
+          setTip(innerResizer, "Drag to adjust Saturation Curve height above Novelty Table (double-click to reset)");
+          attachHorizontalSplitter(
+            innerResizer,
+            satHost,
+            160,
+            900,
+            () => Number(this.plugin.settings.analyticsSatTopPx) || 0,
+            (val) => {
+              this.plugin.settings.analyticsSatTopPx = val;
+            }
+          );
+
           renderSatTable(panel);
         }
         return panel;
       }
 
       // Sankey & Lincoln & Guba Audit Trail Card
+      const sankeySpec = {
+        title: "Codebook Evolution Sankey — Lincoln & Guba Dependability Audit Trail",
+        fileNameBase: "codebook-evolution-sankey",
+        stageId: "l15",
+        collection: "Qualitative Studio",
+        exportLabel: "Export Sankey (.svg)",
+        ctaExport: true,
+        getSvgForTheme: (th) => qdaCore.renderCodebookEvolutionSankeySVG(sankeyModel, { theme: th }),
+      };
+      let sankeyHost = null;
       const head = panel.createDiv({ cls: "qs-panel-head" });
       const titleRow = head.createDiv({ cls: "qs-card-title-group" });
       const grip = titleRow.createSpan({ cls: "qs-drag-grip", text: "⋮⋮" });
@@ -1896,19 +2099,11 @@ class QualitativeStudioView extends ItemView {
         tabTip: "Open Qualitative_Audit_Trail.md in a new tab (same window)",
         winTip: "Open Qualitative_Audit_Trail.md in a floating pop-out window (keeps Matrix & Saturation in view)",
       });
-      const expSankeyBtn = trailBtns.createEl("button", { type: "button", cls: "qs-btn mod-cta", text: "Export Sankey (.svg)" });
-      expSankeyBtn.addEventListener("click", async () => {
-        await this.plugin.ensureFolder(this.plugin.settings.exportsFolder);
-        const dateISO = new Date().toISOString().slice(0, 10);
-        const outPath = normalizePath(`${this.plugin.settings.exportsFolder}/codebook-evolution-sankey-${dateISO}.svg`);
-        const existing = this.app.vault.getAbstractFileByPath(outPath);
-        if (existing instanceof TFile) await this.app.vault.modify(existing, sankeySvg);
-        else await this.app.vault.create(outPath, sankeySvg);
-        new Notice(`Qualitative Studio: Exported Codebook Evolution Sankey to ${outPath}.`);
-      });
+      appendChartHeaderControls(trailBtns, sankeySpec, () => sankeyHost);
 
-      const sankeyHost = panel.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
+      sankeyHost = panel.createDiv({ cls: "qs-svg-wrap qs-svg-fluid" });
       appendSafeSvg(sankeyHost, sankeySvg);
+      enhanceAporiaChartStage(this.app, sankeyHost, sankeySpec);
 
       const entries = this.plugin.auditTrailEntries || [];
       if (entries.length > 0) {
@@ -1923,6 +2118,25 @@ class QualitativeStudioView extends ItemView {
     };
 
     const deck = container.createDiv({ cls: `qs-analytics-deck is-layout-${curLayout}` });
+    const mountCardWithHResizer = (host, cid) => {
+      const cardEl = buildCard(host, cid);
+      const hRes = host.createDiv({ cls: "qs-h-resizer" });
+      setTip(hRes, "Drag to resize card height vertically (double-click to restore auto height)");
+      attachHorizontalSplitter(
+        hRes,
+        cardEl,
+        220,
+        1400,
+        () => Number(getCardHeightMap()[cid]) || 0,
+        (val) => {
+          const m = getCardHeightMap();
+          if (val > 0) m[cid] = val;
+          else delete m[cid];
+        }
+      );
+      return cardEl;
+    };
+
     if (curLayout === "two-col") {
       const topRow = deck.createDiv({ cls: "qs-analytics-split qs-two-col-row" });
       const pct = Number(this.plugin.settings.analyticsSplitPct) || 50;
@@ -1934,47 +2148,228 @@ class QualitativeStudioView extends ItemView {
       attachVerticalSplitter(resizer, topRow, "--qs-split-left", 28, 72, 50, "analyticsSplitPct");
       const colR = topRow.createDiv({ cls: "qs-analytics-col" });
       buildCard(colR, cardOrder[1]);
-      if (cardOrder[2]) buildCard(deck, cardOrder[2]);
+
+      const rowHRes = deck.createDiv({ cls: "qs-h-resizer" });
+      setTip(rowHRes, "Drag to resize top two-column row height (double-click to restore auto height)");
+      attachHorizontalSplitter(
+        rowHRes,
+        topRow,
+        240,
+        1400,
+        () => Number(getCardHeightMap().topRow) || 0,
+        (val) => {
+          const m = getCardHeightMap();
+          if (val > 0) m.topRow = val;
+          else delete m.topRow;
+        }
+      );
+
+      if (cardOrder[2]) mountCardWithHResizer(deck, cardOrder[2]);
     } else {
-      for (const cid of cardOrder) buildCard(deck, cid);
+      for (const cid of cardOrder) mountCardWithHResizer(deck, cid);
     }
   }
 
   renderHeatmapInspector(target, hmHost, matrix, idx) {
+    if (!Array.isArray(this.inspectorTabs)) this.inspectorTabs = [];
+    if (typeof this.activeInspectorKey !== "string") this.activeInspectorKey = "";
+    const resolveCodeColor = (codePath) => {
+      const defs = (this.plugin && this.plugin.settings && this.plugin.settings.codeDefs) || {};
+      const custom = defs[codePath] && defs[codePath].color;
+      return qdaCore.normalizeHexColor(custom) || qdaCore.deterministicColor(codePath);
+    };
+
+    // Migrate any legacy activePairFilter into the tabbed sub-view state
+    if (Array.isArray(this.activePairFilter) && this.activePairFilter[0]) {
+      const up = qdaCore.upsertInspectorDetailTab(
+        this.inspectorTabs,
+        { codeA: this.activePairFilter[0], codeB: this.activePairFilter[1] || this.activePairFilter[0] },
+        { resolveColor: resolveCodeColor }
+      );
+      this.inspectorTabs = up.tabs;
+      this.activeInspectorKey = up.activeKey;
+      this.activePairFilter = null;
+    }
+
+    const openPairSubTab = (codeA, codeB, countHint) => {
+      if (!codeA) return;
+      const up = qdaCore.upsertInspectorDetailTab(
+        this.inspectorTabs,
+        { codeA, codeB: codeB || codeA, count: countHint },
+        { resolveColor: resolveCodeColor, maxTabs: 6 }
+      );
+      this.inspectorTabs = up.tabs;
+      this.activeInspectorKey = up.activeKey;
+      draw();
+    };
+
+    const mountReticleIcon = (host) => {
+      appendSafeSvg(
+        host,
+        [
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" data-aa-no-chart-hud="true">',
+          '<rect x="1.5" y="1.5" width="6" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+          '<rect x="10.5" y="1.5" width="6" height="6" rx="1.6" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.4"/>',
+          '<rect x="1.5" y="10.5" width="6" height="6" rx="1.6" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.4"/>',
+          '<rect x="10.5" y="10.5" width="6" height="6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+          "</svg>",
+        ].join("")
+      );
+    };
+
     const draw = () => {
       target.empty();
-      if (this.activePairFilter) {
-        const [a, b] = this.activePairFilter;
-        const head = target.createDiv({ cls: "qs-panel-head" });
-        head.createSpan({
-          cls: "qs-panel-title",
-          text: a.toLowerCase() === b.toLowerCase() ? `#${a}` : `#${a} × #${b}`,
-        });
-        const clr = head.createEl("button", { type: "button", cls: "qs-btn", text: "All summary" });
-        clr.addEventListener("click", () => {
-          this.activePairFilter = null;
-          draw();
-        });
+      const summary = qdaCore.summarizeMatrixInspectorModel(matrix, {
+        limitPairs: 12,
+        limitFreqs: 10,
+        resolveColor: resolveCodeColor,
+      });
+      const activeTab = this.activeInspectorKey
+        ? this.inspectorTabs.find((t) => t.key === this.activeInspectorKey) || null
+        : null;
+      if (!activeTab && this.activeInspectorKey) {
+        this.activeInspectorKey = "";
+      }
+
+      // 1. Painted Avionics Masthead
+      const mast = target.createDiv({ cls: "qs-insp-masthead" });
+      const brand = mast.createDiv({ cls: "qs-insp-brand" });
+      const iconBox = brand.createSpan({ cls: "qs-insp-icon" });
+      mountReticleIcon(iconBox);
+      brand.createSpan({ cls: "qs-insp-title", text: "Live Cell & Pair Inspector" });
+      mast.createSpan({
+        cls: "qs-insp-hint-chip",
+        text: activeTab ? "Inspecting drill-down excerpts" : "Click any cell or tile to drill in",
+      });
+
+      // 2. Always-Visible Tab Bar with Emphasized Overview Summary Master Tab + Dynamic Sub-Tabs
+      const tabBar = target.createDiv({ cls: "qs-insp-tabbar", attr: { role: "tablist", "aria-label": "Pair Inspector views" } });
+      const masterBtn = tabBar.createEl("button", {
+        type: "button",
+        cls: `qs-insp-tab is-summary-master${!activeTab ? " is-active" : ""}`,
+      });
+      masterBtn.createSpan({ cls: "qs-insp-tab-glyph", text: "⊞" });
+      masterBtn.createSpan({ text: "Overview Summary" });
+      setTip(masterBtn, "Return to Top Co-Occurring Pairs & Highest-Frequency Codes overview");
+      masterBtn.addEventListener("click", () => {
+        this.activeInspectorKey = "";
+        draw();
+      });
+
+      if (this.inspectorTabs.length > 0) {
+        tabBar.createSpan({ cls: "qs-insp-tab-divider" });
+        for (const t of this.inspectorTabs) {
+          const isAct = Boolean(activeTab && activeTab.key === t.key);
+          const subWrap = tabBar.createDiv({ cls: `qs-insp-subtab${isAct ? " is-active" : ""}` });
+          const pickBtn = subWrap.createEl("button", { type: "button", cls: "qs-insp-subtab-main" });
+          const swWrap = pickBtn.createSpan({ cls: "qs-dual-swatches" });
+          const dA = swWrap.createSpan({ cls: "qs-sw-dot" });
+          dA.style.setProperty("--qs-dot-c", t.colorA);
+          if (!t.isSelf) {
+            const dB = swWrap.createSpan({ cls: "qs-sw-dot" });
+            dB.style.setProperty("--qs-dot-c", t.colorB);
+          }
+          pickBtn.createSpan({ cls: "qs-insp-subtab-lbl", text: t.label });
+          if (t.count != null) {
+            pickBtn.createSpan({ cls: "qs-insp-subtab-cnt", text: String(t.count) });
+          }
+          setTip(pickBtn, t.isSelf ? `#${t.codeA}` : `#${t.codeA} × #${t.codeB}`);
+          pickBtn.addEventListener("click", () => {
+            this.activeInspectorKey = t.key;
+            draw();
+          });
+
+          const xBtn = subWrap.createEl("button", { type: "button", cls: "qs-insp-subtab-close", text: "×" });
+          setTip(xBtn, "Close sub-tab");
+          xBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const res = qdaCore.removeInspectorDetailTab(this.inspectorTabs, this.activeInspectorKey, t.key);
+            this.inspectorTabs = res.tabs;
+            this.activeInspectorKey = res.activeKey;
+            draw();
+          });
+        }
+        if (this.inspectorTabs.length >= 2) {
+          const clrAll = tabBar.createEl("button", { type: "button", cls: "qs-insp-clear-tabs", text: "Clear" });
+          setTip(clrAll, "Close all pinned detail sub-tabs and return to Overview Summary");
+          clrAll.addEventListener("click", () => {
+            this.inspectorTabs = [];
+            this.activeInspectorKey = "";
+            draw();
+          });
+        }
+      }
+
+      // 3A. Active Detail Sub-Tab View
+      if (activeTab) {
+        const a = activeTab.codeA;
+        const b = activeTab.codeB;
+        const isSelf = activeTab.isSelf;
         const scope = (matrix && matrix.scope) || this.plugin.settings.cooccurrenceScope || "segment";
         const matches = qdaCore.matchCooccurringSegments(idx.segments, a, b, { scope });
-        const docCount = scope === "document" ? new Set(matches.map((s) => s.docPath)).size : 0;
-        target.createDiv({
-          cls: "qs-muted",
-          text:
-            scope === "document" && a.toLowerCase() !== b.toLowerCase()
-              ? `${matches.length} coded segment(s) across ${docCount} co-occurring document(s):`
-              : `${matches.length} coded segment(s) matched:`,
+        const docCount = new Set(matches.map((s) => s.docPath)).size;
+
+        const hero = target.createDiv({ cls: "qs-insp-detail-hero" });
+        const heroTop = hero.createDiv({ cls: "qs-insp-detail-top" });
+        const pairTokens = heroTop.createDiv({ cls: "qs-insp-pair-tokens" });
+
+        const tokA = pairTokens.createSpan({ cls: "qs-insp-code-token" });
+        tokA.style.setProperty("--qs-tok-c", activeTab.colorA);
+        const tokADot = tokA.createSpan({ cls: "qs-sw-dot" });
+        tokADot.style.setProperty("--qs-dot-c", activeTab.colorA);
+        tokA.createSpan({ text: `#${a}` });
+
+        if (!isSelf) {
+          pairTokens.createSpan({ cls: "qs-insp-cross-sym", text: "×" });
+          const tokB = pairTokens.createSpan({ cls: "qs-insp-code-token" });
+          tokB.style.setProperty("--qs-tok-c", activeTab.colorB);
+          const tokBDot = tokB.createSpan({ cls: "qs-sw-dot" });
+          tokBDot.style.setProperty("--qs-dot-c", activeTab.colorB);
+          tokB.createSpan({ text: `#${b}` });
+        }
+
+        const backBtn = heroTop.createEl("button", { type: "button", cls: "qs-btn qs-insp-back-btn", text: "← Overview" });
+        setTip(backBtn, "Switch back to Overview Summary (keeps this sub-tab pinned above)");
+        backBtn.addEventListener("click", () => {
+          this.activeInspectorKey = "";
+          draw();
         });
+
+        const telRow = hero.createDiv({ cls: "qs-insp-telemetry-row" });
+        telRow.createSpan({
+          cls: "qs-insp-tel-chip is-primary",
+          text: `${matches.length} CODED SEGMENT${matches.length === 1 ? "" : "S"}`,
+        });
+        telRow.createSpan({
+          cls: "qs-insp-tel-chip",
+          text: `${docCount} ${!isSelf && scope === "document" ? "CO-OCCURRING " : ""}DOC${docCount === 1 ? "" : "S"}`,
+        });
+        telRow.createSpan({
+          cls: "qs-insp-tel-chip",
+          text: `SCOPE: ${scope.toUpperCase()}`,
+        });
+
+        if (matches.length === 0) {
+          target.createDiv({
+            cls: "qs-muted",
+            text: "No matching excerpts in this scope. Switch Scope to 'Same document' above to inspect document-wide co-occurrences.",
+          });
+          return;
+        }
+
         const list = target.createDiv({ cls: "qs-seg-list qs-inspector-list" });
         for (const s of matches.slice(0, 60)) {
           const primaryCode = (Array.isArray(s.codes) && s.codes[0]) || a;
           const card = list.createDiv({ cls: "qs-seg-card qs-accented-seg" });
-          card.style.setProperty("--qs-seg-accent", qdaCore.deterministicColor(primaryCode));
+          card.style.setProperty("--qs-seg-accent", resolveCodeColor(primaryCode));
           card.createDiv({ cls: "qs-seg-text", text: s.text.length > 280 ? `${s.text.slice(0, 277)}…` : s.text });
           const foot = card.createDiv({ cls: "qs-seg-meta" });
           const chips = foot.createDiv({ cls: "qs-chip-row" });
           for (const c of (s.codes || []).slice(0, 4)) {
-            const ch = chips.createSpan({ cls: "qs-code-chip", text: `#${c}` });
+            const ch = chips.createSpan({ cls: "qs-code-chip qs-code-chip-swatched" });
+            const cDot = ch.createSpan({ cls: "qs-sw-dot" });
+            cDot.style.setProperty("--qs-dot-c", resolveCodeColor(c));
+            ch.createSpan({ text: `#${c}` });
             setTip(ch, `#${c}`);
           }
           this.renderDualOpenCluster(foot, {
@@ -1989,57 +2384,75 @@ class QualitativeStudioView extends ItemView {
         return;
       }
 
-      // Default right-side summary (eliminates dead void next to square matrix!)
-      const head = target.createDiv({ cls: "qs-panel-head" });
-      head.createSpan({ cls: "qs-panel-title", text: "Live Cell & Pair Inspector" });
-      head.createSpan({ cls: "qs-muted", text: "Click any heatmap cell to inspect excerpts" });
+      // 3B. Overview Summary Master View (Dual-Swatch Pair Tile Grid + Varnished Frequency Bars)
+      const pairSec = target.createDiv({ cls: "qs-insp-section" });
+      const pairHead = pairSec.createDiv({ cls: "qs-insp-sec-head" });
+      pairHead.createSpan({ cls: "qs-insp-sec-kicker", text: "TOP CO-OCCURRING PAIRS" });
+      pairHead.createSpan({ cls: "qs-insp-sec-count", text: `${summary.totalPairs} PAIRS` });
+      pairHead.createSpan({ cls: "qs-insp-sec-rule" });
 
-      const topPairs = [];
-      const topCodes = [];
-      for (let i = 0; i < matrix.codes.length; i++) {
-        const diag = (matrix.counts[i] && matrix.counts[i][i]) || 0;
-        if (diag > 0) topCodes.push({ code: matrix.codes[i], count: diag });
-        for (let j = i + 1; j < matrix.codes.length; j++) {
-          const cnt = (matrix.counts[i] && matrix.counts[i][j]) || 0;
-          if (cnt > 0) topPairs.push({ a: matrix.codes[i], b: matrix.codes[j], count: cnt });
-        }
-      }
-      topPairs.sort((x, y) => y.count - x.count);
-      topCodes.sort((x, y) => y.count - x.count);
+      if (summary.topPairs.length > 0) {
+        const pairGrid = pairSec.createDiv({ cls: "qs-pair-grid" });
+        for (const p of summary.topPairs) {
+          const tile = pairGrid.createEl("button", { type: "button", cls: "qs-pair-tile" });
+          tile.style.setProperty("--qs-sw-a", p.colorA);
+          tile.style.setProperty("--qs-sw-b", p.colorB);
+          tile.style.setProperty("--qs-pair-pct", `${p.intensityPct}%`);
+          setTip(tile, `Inspect ${p.count} co-occurrence(s): #${p.codeA} × #${p.codeB}`);
 
-      if (topPairs.length > 0) {
-        target.createDiv({ cls: "qs-field-label", text: `Top Co-Occurring Pairs (${topPairs.length})` });
-        const pairBox = target.createDiv({ cls: "qs-chip-row" });
-        for (const p of topPairs.slice(0, 12)) {
-          const b = pairBox.createEl("button", { type: "button", cls: "qs-code-chip", text: `#${p.a} × #${p.b} (${p.count})` });
-          b.addEventListener("click", () => {
-            this.activePairFilter = [p.a, p.b];
-            draw();
+          const topLine = tile.createDiv({ cls: "qs-pair-tile-main" });
+          const swPair = topLine.createSpan({ cls: "qs-dual-swatches" });
+          const sA = swPair.createSpan({ cls: "qs-sw-dot" });
+          sA.style.setProperty("--qs-dot-c", p.colorA);
+          const sB = swPair.createSpan({ cls: "qs-sw-dot" });
+          sB.style.setProperty("--qs-dot-c", p.colorB);
+
+          const names = topLine.createSpan({
+            cls: "qs-pair-tile-names",
+            text: `#${qdaCore.formatHeatmapCodeLabel(p.codeA, 16)} × #${qdaCore.formatHeatmapCodeLabel(p.codeB, 16)}`,
           });
+          names.setAttribute("data-full-pair", `#${p.codeA} × #${p.codeB}`);
+
+          const rightMeta = topLine.createSpan({ cls: "qs-pair-tile-right" });
+          rightMeta.createSpan({ cls: "qs-pair-tile-cnt", text: String(p.count) });
+          rightMeta.createSpan({ cls: "qs-pair-tile-chev", text: "▸" });
+
+          const meter = tile.createDiv({ cls: "qs-pair-tile-meter" });
+          meter.createDiv({ cls: "qs-pair-tile-meter-fill" });
+
+          tile.addEventListener("click", () => openPairSubTab(p.codeA, p.codeB, p.count));
         }
       } else {
-        target.createDiv({
+        pairSec.createDiv({
           cls: "qs-muted",
-          text: "No multi-code co-occurrences in this scope yet. Switch Scope to 'same document' or click any diagonal code below.",
+          text: "No multi-code co-occurrences in this scope yet. Switch Scope to 'Same document' or click any frequency row below.",
         });
       }
 
-      if (topCodes.length > 0) {
-        target.createDiv({ cls: "qs-field-label qs-mt-8", text: `Highest-Frequency Codes (${topCodes.length})` });
-        const codeBox = target.createDiv({ cls: "qs-inspector-bars" });
-        const maxC = Math.max(1, topCodes[0].count);
-        for (const item of topCodes.slice(0, 10)) {
+      if (summary.topFreqs.length > 0) {
+        const freqSec = target.createDiv({ cls: "qs-insp-section" });
+        const freqHead = freqSec.createDiv({ cls: "qs-insp-sec-head" });
+        freqHead.createSpan({ cls: "qs-insp-sec-kicker", text: "HIGHEST-FREQUENCY CODES" });
+        freqHead.createSpan({ cls: "qs-insp-sec-count", text: `${summary.totalCodes} CODES` });
+        freqHead.createSpan({ cls: "qs-insp-sec-rule" });
+
+        const codeBox = freqSec.createDiv({ cls: "qs-inspector-bars" });
+        for (const item of summary.topFreqs) {
           const row = codeBox.createEl("button", { type: "button", cls: "qs-inspector-bar-row" });
-          row.createSpan({ cls: "qs-inspector-bar-lbl", text: `#${item.code}` });
+          setTip(row, `Inspect all ${item.count} coded segment(s) tagged #${item.code}`);
+          const lblWrap = row.createSpan({ cls: "qs-inspector-bar-lbl-wrap" });
+          const dot = lblWrap.createSpan({ cls: "qs-sw-dot" });
+          dot.style.setProperty("--qs-dot-c", item.color);
+          lblWrap.createSpan({ cls: "qs-inspector-bar-lbl", text: `#${item.code}` });
+
           const track = row.createDiv({ cls: "qs-inspector-bar-track" });
           const fill = track.createDiv({ cls: "qs-inspector-bar-fill" });
-          fill.style.setProperty("--qs-bar-w", `${Math.max(8, Math.round((item.count / maxC) * 100))}%`);
-          fill.style.setProperty("--qs-bar-c", qdaCore.deterministicColor(item.code));
+          fill.style.setProperty("--qs-bar-w", `${item.pct}%`);
+          fill.style.setProperty("--qs-bar-c", item.color);
+
           row.createSpan({ cls: "qs-inspector-bar-val", text: String(item.count) });
-          row.addEventListener("click", () => {
-            this.activePairFilter = [item.code, item.code];
-            draw();
-          });
+          row.createSpan({ cls: "qs-inspector-bar-chev", text: "▸" });
+          row.addEventListener("click", () => openPairSubTab(item.code, item.code, item.count));
         }
       }
     };
@@ -2048,8 +2461,8 @@ class QualitativeStudioView extends ItemView {
       cell.addEventListener("click", () => {
         const a = cell.getAttribute("data-code-a") || "";
         const b = cell.getAttribute("data-code-b") || "";
-        this.activePairFilter = a && b ? [a, b] : null;
-        draw();
+        const cnt = Number(cell.getAttribute("data-count")) || 0;
+        if (a && b) openPairSubTab(a, b, cnt);
       });
     });
     draw();

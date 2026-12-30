@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.7] - 2026-12-30
+
+- Overhauled Matrix & Saturation Live Cell & Pair Inspector with Overview Summary master tab + dynamic sub-tabs, dual-swatch pair tiles, draggable horizontal splitters, disambiguated hierarchical heatmap labels, full-width Codebook Evolution Sankey, inline chart pan/zoom HUD, and interactive Pop-Out Chart Lightbox (.svg / 2x .png / Share Kit).
+
 ## [1.3.6] - 2026-12-29
 
 - Battery 05 fail-closed IRB map normalization, CommonMark multi-backtick guide parser, and cohesive Avionics telemetry bezels.

@@ -587,3 +587,61 @@ test("Consistency & Triangulation: strips TNT_META HTML comments, splits umbrell
   assert.equal(triSlot.allMatches.length, 1);
   assert.equal(triSlot.allMatches[0].matchedTerms.includes("slot"), false, "No spurious [slot] keyword chip from hl-slot-* attributes");
 });
+
+test("v1.3.7: disambiguated hierarchical heatmap labels, full-width Sankey Cycle 3 layout, and tabbed Matrix Inspector model", () => {
+  // 1. Sibling hierarchical leaf codes remain distinct on heatmap axes and carry <title> tooltips
+  const c1 = "provenance/custody/chain";
+  const c2 = "provenance/custody/ledger";
+  const c3 = "provenance/custody/oracle-spoofing";
+  const l1 = core.formatHeatmapCodeLabel(c1, 25);
+  const l2 = core.formatHeatmapCodeLabel(c2, 25);
+  const l3 = core.formatHeatmapCodeLabel(c3, 25);
+  assert.notEqual(l1, l2);
+  assert.notEqual(l2, l3);
+  assert.notEqual(l1, l3);
+  assert.match(l3, /oracle-spoof/);
+
+  const segs = [
+    { id: "h1", docPath: "N1.md", lineNumber: 1, codes: [c1, c2], text: "Chain and ledger" },
+    { id: "h2", docPath: "N1.md", lineNumber: 2, codes: [c1, c3], text: "Chain and spoofing" },
+    { id: "h3", docPath: "N2.md", lineNumber: 1, codes: [c2, c3], text: "Ledger and spoofing" },
+  ];
+  const mat = core.computeCodeCooccurrence(segs, { scope: "segment" });
+  const hmInline = core.renderCooccurrenceHeatmapSVG(mat, { theme: "dark" });
+  const hmFull = core.renderCooccurrenceHeatmapSVG(mat, { theme: "light", fullLabels: true });
+  assert.ok(hmInline.includes("<title>#provenance/custody/oracle-spoofing"));
+  assert.ok(hmFull.includes(">provenance/custody/oracle-spoofing<"));
+
+  // 2. Codebook Evolution Sankey positions Cycle 3 cleanly against the right margin without dead void
+  const sModel = core.buildCodebookEvolutionSankeyModel([], segs);
+  const sankeySvg = core.renderCodebookEvolutionSankeySVG(sModel, { theme: "dark" });
+  const vbMatch = /viewBox="0 0 (\d+) (\d+)"/.exec(sankeySvg);
+  assert.ok(vbMatch);
+  assert.equal(Number(vbMatch[1]), 920);
+  const c3HdrMatch = /<text x="(\d+)" y="65"[^>]*>CYCLE 3 · FINAL THEMES<\/text>/.exec(sankeySvg);
+  assert.ok(c3HdrMatch && Number(c3HdrMatch[1]) >= 680, "Cycle 3 column should utilize right canvas width");
+
+  // 3. Matrix Inspector dual-swatch summary + tabbed sub-view state helpers
+  const summary = core.summarizeMatrixInspectorModel(mat, { limitPairs: 6, limitFreqs: 6 });
+  assert.equal(summary.totalPairs, 3);
+  assert.equal(summary.totalCodes, 3);
+  assert.equal(summary.topPairs[0].intensityPct, 100);
+  assert.match(summary.topPairs[0].colorA, /^#[0-9a-f]{6}$/i);
+  assert.match(summary.topPairs[0].colorB, /^#[0-9a-f]{6}$/i);
+
+  let tabState = core.upsertInspectorDetailTab([], { codeA: c1, codeB: c2, count: 1 }, { maxTabs: 3 });
+  assert.equal(tabState.tabs.length, 1);
+  const firstKey = tabState.activeKey;
+  tabState = core.upsertInspectorDetailTab(tabState.tabs, { codeA: c2, codeB: c1, count: 4 }, { maxTabs: 3 });
+  assert.equal(tabState.tabs.length, 1, "Symmetric pair reuses existing sub-tab");
+  assert.equal(tabState.activeTab.count, 4);
+
+  tabState = core.upsertInspectorDetailTab(tabState.tabs, { codeA: c3, codeB: c3, count: 2 }, { maxTabs: 3 });
+  assert.equal(tabState.tabs.length, 2);
+  assert.equal(tabState.activeTab.isSelf, true);
+
+  const afterClose = core.removeInspectorDetailTab(tabState.tabs, tabState.activeKey, tabState.activeKey);
+  assert.equal(afterClose.tabs.length, 1);
+  assert.equal(afterClose.activeKey, "", "Closing active detail sub-tab returns cleanly to Overview Summary");
+  assert.equal(afterClose.tabs[0].key, firstKey);
+});
