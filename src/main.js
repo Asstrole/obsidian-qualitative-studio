@@ -29,6 +29,7 @@ const {
   teardownSuiteWorkspaceHistoryIfEmpty,
   installSuiteMultiWindowMenuGuard,
   teardownSuiteMultiWindowMenuGuard,
+  stageUniversalShareKitAssets,
   renderUnifiedHeader,
   pipeCore,
 } = require("./ui/pipeline-guide-ui.js");
@@ -2835,7 +2836,15 @@ class QualitativeStudioPlugin extends Plugin {
       await stager(clean, { openShareStudio, sourceLabel: "Qualitative Studio" });
       return true;
     }
-    new Notice(`Saved to ${clean[0]}. Enable Taxonomy Triage to stage directly into the Share Kit Cart.`);
+    if (typeof stageUniversalShareKitAssets === "function") {
+      const uRes = await stageUniversalShareKitAssets(this.app, clean, {
+        openDrawer: openShareStudio,
+        sourceLabel: "Qualitative Studio",
+        stageId: "l1.5",
+      });
+      return Boolean(uRes && uRes.ok);
+    }
+    new Notice(`Saved to ${clean[0]} and ready for Colleague Share Kit staging.`);
     return false;
   }
 
