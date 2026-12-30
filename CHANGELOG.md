@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.8] - 2026-12-30
+
+- Dynamic horizontal splitter height bounds, recessed 4.5px LCD telemetry badges, letter/digit/camelCase/@citekey IRB Shield boundary scrubbing, 88vh auto-fit Pop-Out Chart Lightbox, and Universal [🛒] Share Kit Cockpit Bridge.
+
 ## [1.3.7] - 2026-12-30
 
 - Overhauled Matrix & Saturation Live Cell & Pair Inspector with Overview Summary master tab + dynamic sub-tabs, dual-swatch pair tiles, draggable horizontal splitters, disambiguated hierarchical heatmap labels, full-width Codebook Evolution Sankey, inline chart pan/zoom HUD, and interactive Pop-Out Chart Lightbox (.svg / 2x .png / Share Kit).
