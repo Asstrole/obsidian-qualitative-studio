@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.9] - 2026-12-31
+
+- Atomic .tmp/.bak cross-session Atelier Cart persistence with boot self-healing, harmonized Mode-1 6-Bay Studio cards & 2-way latched Share Kit toggles, and upward-flipped Suite Orb menu clearance.
+
 ## [1.3.8] - 2026-12-30
 
 - Dynamic horizontal splitter height bounds, recessed 4.5px LCD telemetry badges, letter/digit/camelCase/@citekey IRB Shield boundary scrubbing, 88vh auto-fit Pop-Out Chart Lightbox, and Universal [🛒] Share Kit Cockpit Bridge.
