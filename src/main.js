@@ -29,6 +29,9 @@ const {
   teardownSuiteWorkspaceHistoryIfEmpty,
   installSuiteMultiWindowMenuGuard,
   teardownSuiteMultiWindowMenuGuard,
+  createAvionicsSelect,
+  replaceSettingDropdownWithAvionicsSelect,
+  bindObsidianShareKitToggle,
   stageUniversalShareKitAssets,
   openAporiaChartLightbox,
   enhanceAporiaChartStage,
@@ -576,18 +579,31 @@ class QualitativeStudioView extends ItemView {
     const bar = container.createDiv({ cls: "aa-edge-track is-fuchsia qs-tri-bar" });
     const trackItems = bar.createDiv({ cls: "aa-edge-track-items qs-tri-bar-items" });
 
-    const sel = trackItems.createEl("select", {
-      cls: "qs-select qs-tri-theme-select",
-      attr: { "aria-label": "Select theme for triangulation" },
-    });
-    sel.createEl("option", { value: "", text: `All coded themes (${idx.segments.length} segments)` });
-    for (const c of flatCodes) {
-      const opt = sel.createEl("option", { value: c.path, text: `#${c.path} (${c.subtreeCount || c.directCount})` });
-      if (c.path === activeCode) opt.selected = true;
-    }
-    sel.addEventListener("change", () => {
-      this.selectedCodePath = sel.value;
-      this.render();
+    const themeOpts = [
+      { value: "", label: `All coded themes (${idx.segments.length} segments)` },
+      ...flatCodes.map((c) => ({
+        value: c.path,
+        label: `#${c.path} (${c.subtreeCount || c.directCount})`,
+        swatchHex:
+          (this.plugin.settings.codeDefs &&
+            this.plugin.settings.codeDefs[c.path] &&
+            this.plugin.settings.codeDefs[c.path].color) ||
+          qdaCore.deterministicColor(c.path),
+      })),
+    ];
+    createAvionicsSelect(trackItems, {
+      app: this.app,
+      cls: "qs-tri-theme-select",
+      kicker: "THEME",
+      heading: "Select Theme for Triangulation",
+      ariaLabel: "Select theme for triangulation",
+      value: activeCode,
+      options: themeOpts,
+      searchable: flatCodes.length > 6,
+      onChange: (val) => {
+        this.selectedCodePath = val;
+        this.render();
+      },
     });
 
     const pills = trackItems.createDiv({ cls: "qs-chip-row qs-tri-filter-group" });
@@ -600,8 +616,9 @@ class QualitativeStudioView extends ItemView {
       const isAct = bucketFilter === id;
       const b = pills.createEl("button", {
         type: "button",
-        cls: `qs-btn qs-tri-filter-btn is-${id}${isAct ? " is-active" : ""}${isAct && id === "all" ? " mod-cta" : ""}`,
+        cls: `qs-btn qs-tri-filter-btn is-${id}${isAct ? " is-active" : ""}`,
         text: lbl,
+        attr: { "aria-pressed": isAct ? "true" : "false" },
       });
       setTip(b, tip, "bottom");
       b.addEventListener("click", () => {
@@ -635,11 +652,23 @@ class QualitativeStudioView extends ItemView {
       await this.plugin.sendTriangulationToLoom(tri);
     });
     const cartTriBtn = actions.createEl("button", { type: "button", cls: "qs-btn", text: "🎁 + Share Kit" });
-    setTip(cartTriBtn, "Save IRB-scrubbed triangulated synthesis to _QDA_Exports/Triangulation/ and stage directly in the Share Kit Cart", "bottom");
-    cartTriBtn.addEventListener("click", async () => {
-      const p = await this.plugin.sendTriangulationToLoom(tri, { openLoom: false });
-      if (p) await this.plugin.stagePathsInShareKit([p]);
+    const triSlug = sanitizeSlug(tri.codePath || "triangulation");
+    const triFileName = `Triangulation-${triSlug}.md`;
+    bindObsidianShareKitToggle(cartTriBtn, this.app, {
+      fileName: triFileName,
+      labelIdle: "🎁 + Share Kit",
+      labelLoaded: "✓ Share Kit",
+      tipIdle: "Save IRB-scrubbed triangulated synthesis to _QDA_Exports/Triangulation/ and stage directly in the Share Kit Cart",
+      tipLoaded: "Triangulated synthesis staged in Share Kit — click to remove",
+      sourcePluginId: "qualitative-studio",
+      sourcePluginName: "Qualitative Studio",
+      stageId: "l1.5",
+      buildAssets: async () => {
+        const p = await this.plugin.sendTriangulationToLoom(tri, { openLoom: false });
+        return p ? [p] : [];
+      },
     });
+    setTip(cartTriBtn, cartTriBtn.getAttribute("aria-label") || "Stage triangulated synthesis in Share Kit", "bottom");
     bar.createSpan({ cls: "aa-edge-track-kicker", text: "TRIANGULATION" });
 
     const split = container.createDiv({ cls: "qs-split qs-tri-split qs-resizable-split" });
@@ -659,7 +688,7 @@ class QualitativeStudioView extends ItemView {
         const accentHex = (s.codes && s.codes[0] && qdaCore.deterministicColor(s.codes[0])) || "#e879f9";
         card.style.setProperty("--qs-seg-accent", accentHex);
         const topRow = card.createDiv({ cls: "qs-seg-meta" });
-        if (s.speaker) topRow.createSpan({ cls: "qs-code-chip", text: s.speaker });
+        if (s.speaker) topRow.createSpan({ cls: "qs-tri-speaker-lcd aa-lcd-readout", text: s.speaker });
         else topRow.createSpan({ cls: "qs-muted", text: s.docTitle });
         if (s.timestampStartSec != null) {
           const tsSec = Math.floor(s.timestampStartSec);
@@ -719,7 +748,7 @@ class QualitativeStudioView extends ItemView {
         });
         setTip(citeSpan, `${m.title} — ${m.bucket} stance (${m.docPath})`, "top");
 
-        const scoreBadge = headRow.createSpan({ cls: `qs-tri-score-badge is-${m.bucket}` });
+        const scoreBadge = headRow.createSpan({ cls: `qs-tri-score-badge aa-lcd-readout is-${m.bucket}` });
         scoreBadge.createSpan({ cls: "qs-tri-score-lbl", text: "Score:" });
         scoreBadge.createSpan({ cls: "qs-tri-score-val", text: String(m.score) });
         setTip(
@@ -743,7 +772,15 @@ class QualitativeStudioView extends ItemView {
         card.createDiv({ cls: "qs-seg-text", text: `"${cleanExcerpt}"` });
         const foot = card.createDiv({ cls: "qs-seg-meta" });
         const terms = foot.createDiv({ cls: "qs-chip-row" });
-        for (const t of m.matchedTerms || []) terms.createSpan({ cls: "qs-code-chip", text: t });
+        const seenTerms = new Set();
+        for (const rawTerm of m.matchedTerms || []) {
+          const cleanTerm = String(rawTerm || "").trim().replace(/^#+/, "");
+          if (!cleanTerm) continue;
+          const lowKey = cleanTerm.toLowerCase();
+          if (seenTerms.has(lowKey)) continue;
+          seenTerms.add(lowKey);
+          terms.createSpan({ cls: "qs-code-chip", text: `#${cleanTerm}` });
+        }
         this.renderDualOpenCluster(foot, {
           kind: "note",
           label: "Open Source Note",
@@ -788,15 +825,22 @@ class QualitativeStudioView extends ItemView {
         cls: "qs-btn",
         text: "🎁 + Share Kit (.qdc)",
       });
-      setTip(
-        shareQdcBtn,
-        "Export REFI-QDA 1.0 inductive codebook (.qdc) to _QDA_Exports/ and stage directly into the Colleague Share Kit (/01_Codebook/)",
-        "bottom"
-      );
-      shareQdcBtn.addEventListener("click", async () => {
-        const outPath = await this.plugin.exportQdcToVault();
-        if (outPath) await this.plugin.stagePathsInShareKit([outPath]);
+      const todayQdcFile = `codebook-${new Date().toISOString().slice(0, 10)}.qdc`;
+      bindObsidianShareKitToggle(shareQdcBtn, this.app, {
+        fileName: todayQdcFile,
+        labelIdle: "🎁 + Share Kit (.qdc)",
+        labelLoaded: "✓ Share Kit (.qdc)",
+        tipIdle: "Export REFI-QDA 1.0 inductive codebook (.qdc) to _QDA_Exports/ and stage directly into the Colleague Share Kit (/01_Codebook/)",
+        tipLoaded: "Codebook (.qdc) staged in Share Kit — click to remove",
+        sourcePluginId: "qualitative-studio",
+        sourcePluginName: "Qualitative Studio",
+        stageId: "l1.5",
+        buildAssets: async () => {
+          const outPath = await this.plugin.exportQdcToVault();
+          return outPath ? [outPath] : [];
+        },
       });
+      setTip(shareQdcBtn, shareQdcBtn.getAttribute("aria-label") || "Stage REFI-QDA codebook (.qdc) in Share Kit", "bottom");
 
       const addCodeBtn = leftActs.createEl("button", { type: "button", cls: "qs-btn mod-cta", text: "+ New code" });
       addCodeBtn.addEventListener("click", () => {
@@ -1244,39 +1288,65 @@ class QualitativeStudioView extends ItemView {
     const barWrap = ctrlPanel.createDiv({ cls: "aa-edge-track is-cyan qs-media-track" });
     const bar = barWrap.createDiv({ cls: "aa-edge-track-items" });
 
-    const mediaSel = bar.createEl("select", { cls: "dropdown" });
-    mediaSel.setAttribute("aria-label", "Select vault audio or video file");
-    mediaSel.createEl("option", { value: "", text: mediaFiles.length ? "Select media file…" : "No audio/video files in vault" });
-    for (const f of mediaFiles) {
-      const opt = mediaSel.createEl("option", { value: f.path, text: f.path });
-      if (f.path === this.selectedMediaPath) opt.selected = true;
-    }
-    mediaSel.addEventListener("change", () => {
-      this.selectedMediaPath = mediaSel.value;
-      this.waveformPeaks = null;
-      this.mediaCurrentTimeSec = 0;
-      void this.decodeSelectedMediaPeaks().then(() => this.render());
-      this.render();
+    const mediaOpts = [
+      { value: "", label: mediaFiles.length ? "Select media file…" : "No audio/video files in vault" },
+      ...mediaFiles.map((f) => ({
+        value: f.path,
+        label: f.name || f.path,
+        desc: f.path && f.path !== f.name ? f.path : "",
+      })),
+    ];
+    createAvionicsSelect(bar, {
+      app: this.app,
+      cls: "qs-media-avio-sel",
+      kicker: "MEDIA",
+      heading: "Select Vault Audio or Video",
+      ariaLabel: "Select vault audio or video file",
+      value: this.selectedMediaPath || "",
+      options: mediaOpts,
+      searchable: mediaFiles.length > 6,
+      onChange: (val) => {
+        this.selectedMediaPath = val;
+        this.waveformPeaks = null;
+        this.mediaCurrentTimeSec = 0;
+        void this.decodeSelectedMediaPeaks().then(() => this.render());
+        this.render();
+      },
     });
 
-    const txSel = bar.createEl("select", { cls: "dropdown" });
-    txSel.setAttribute("aria-label", "Select Markdown transcript note");
-    txSel.createEl("option", { value: "", text: mdTranscriptFiles.length ? "Select transcript note…" : "No timestamped Markdown notes" });
-    for (const d of mdTranscriptFiles) {
-      const opt = txSel.createEl("option", { value: d.path, text: d.path });
-      if (d.path === this.selectedTranscriptPath) opt.selected = true;
-    }
-    txSel.addEventListener("change", () => {
-      this.selectedTranscriptPath = txSel.value;
-      this.render();
+    const txOpts = [
+      { value: "", label: mdTranscriptFiles.length ? "Select transcript note…" : "No timestamped Markdown notes" },
+      ...mdTranscriptFiles.map((d) => ({
+        value: d.path,
+        label: d.title || d.path,
+        desc: d.path,
+      })),
+    ];
+    createAvionicsSelect(bar, {
+      app: this.app,
+      cls: "qs-media-avio-sel",
+      kicker: "TRANSCRIPT",
+      heading: "Select Markdown Transcript",
+      ariaLabel: "Select Markdown transcript note",
+      value: this.selectedTranscriptPath || "",
+      options: txOpts,
+      searchable: mdTranscriptFiles.length > 6,
+      onChange: (val) => {
+        this.selectedTranscriptPath = val;
+        this.render();
+      },
     });
 
-    const rateStrip = bar.createDiv({ cls: "qs-segmented-strip", attr: { role: "group", "aria-label": "Playback speed" } });
+    const rateStrip = bar.createDiv({
+      cls: "qs-segmented-strip qs-speed-strip",
+      attr: { role: "group", "aria-label": "Playback speed" },
+    });
     for (const r of [0.75, 1, 1.25, 1.5, 2]) {
       const rBtn = rateStrip.createEl("button", {
         type: "button",
         cls: `qs-seg-btn${Number(this.mediaRate) === r ? " is-active" : ""}`,
         text: `${r}×`,
+        attr: { "aria-pressed": Number(this.mediaRate) === r ? "true" : "false" },
       });
       setTip(rBtn, `Playback speed ${r}×`);
       rBtn.addEventListener("click", () => {
@@ -1288,39 +1358,49 @@ class QualitativeStudioView extends ItemView {
 
     // Convert .vtt/.srt/Whisper .json with live progress bar
     if (transcriptFiles.length > 0) {
-      const impSel = bar.createEl("select", { cls: "dropdown" });
-      impSel.setAttribute("aria-label", "Select .vtt, .srt, or Whisper .json file to convert");
-      impSel.disabled = Boolean(this.importProgress && !this.importProgress.done);
-      impSel.createEl("option", { value: "", text: "Import .vtt / .srt / .json…" });
-      for (const tf of transcriptFiles) {
-        impSel.createEl("option", { value: tf.path, text: tf.path });
-      }
-      impSel.addEventListener("change", () => {
-        if (!impSel.value) return;
-        const chosen = impSel.value;
-        impSel.value = "";
-        void (async () => {
-          const updateProg = (pct, label, done) => {
-            this.importProgress = { pct, label, done: Boolean(done) };
-            this.render();
-          };
-          updateProg(18, `Step 1/3 · Reading & parsing ${chosen}…`, false);
-          await new Promise((r) => window.setTimeout(r, 20));
-          const outPath = await this.plugin.convertTranscriptToMarkdown(chosen, this.selectedMediaPath, updateProg);
-          if (outPath) {
-            this.selectedTranscriptPath = outPath;
-            updateProg(100, `Converted & loaded ${outPath}`, true);
-            window.setTimeout(() => {
-              if (this.importProgress && this.importProgress.done) {
-                this.importProgress = null;
-                this.render();
-              }
-            }, 2200);
-          } else {
-            this.importProgress = null;
-            this.render();
-          }
-        })();
+      const impSel = createAvionicsSelect(bar, {
+        app: this.app,
+        cls: "qs-media-avio-sel",
+        kicker: "IMPORT",
+        heading: "Convert .vtt / .srt / Whisper .json",
+        ariaLabel: "Select .vtt, .srt, or Whisper .json file to convert",
+        disabled: Boolean(this.importProgress && !this.importProgress.done),
+        value: "",
+        options: [
+          { value: "", label: "Import .vtt / .srt / .json…" },
+          ...transcriptFiles.map((tf) => ({
+            value: tf.path,
+            label: tf.name || tf.path,
+            desc: tf.path,
+          })),
+        ],
+        searchable: transcriptFiles.length > 6,
+        onChange: (chosen) => {
+          if (!chosen) return;
+          impSel.value = "";
+          void (async () => {
+            const updateProg = (pct, label, done) => {
+              this.importProgress = { pct, label, done: Boolean(done) };
+              this.render();
+            };
+            updateProg(18, `Step 1/3 · Reading & parsing ${chosen}…`, false);
+            await new Promise((r) => window.setTimeout(r, 20));
+            const outPath = await this.plugin.convertTranscriptToMarkdown(chosen, this.selectedMediaPath, updateProg);
+            if (outPath) {
+              this.selectedTranscriptPath = outPath;
+              updateProg(100, `Converted & loaded ${outPath}`, true);
+              window.setTimeout(() => {
+                if (this.importProgress && this.importProgress.done) {
+                  this.importProgress = null;
+                  this.render();
+                }
+              }, 2200);
+            } else {
+              this.importProgress = null;
+              this.render();
+            }
+          })();
+        },
       });
     }
 
@@ -1530,7 +1610,7 @@ class QualitativeStudioView extends ItemView {
           const ch = chipRow.createSpan({ cls: "qs-code-chip", text: `#${code}` });
           setTip(ch, `#${code}`);
         }
-        const addBtn = chipRow.createEl("button", { type: "button", cls: "qs-btn", text: "+ Code cue" });
+        const addBtn = chipRow.createEl("button", { type: "button", cls: "qs-btn qs-code-add-btn", text: "+ Code cue" });
         addBtn.addEventListener("click", () => {
           openModalInWindow(
             new QuickCodeSelectionModal(this.app, {
@@ -1881,25 +1961,37 @@ class QualitativeStudioView extends ItemView {
       });
 
       const kitBtn = hostRow.createEl("button", { type: "button", cls: "qs-btn qs-chart-act-btn is-share-kit", text: "🎁 + Share Kit" });
-      setTip(kitBtn, `Stage ${chartSpec.title} (.svg) in the Universal Share Kit Cart`);
-      kitBtn.addEventListener("click", () => {
-        const curSvg = chartSpec.getSvgForTheme(getTheme(container), { fullLabels: true });
-        void stageUniversalShareKitAssets(
-          this.app,
-          [
+      const chartItemKey = `qs-chart::${chartSpec.fileNameBase}`;
+      bindObsidianShareKitToggle(kitBtn, this.app, {
+        itemKey: chartItemKey,
+        fileName: `${chartSpec.fileNameBase}.svg`,
+        labelIdle: "🎁 + Share Kit",
+        labelLoaded: "✓ Share Kit",
+        tipIdle: `Stage ${chartSpec.title} (.svg) in the Universal Share Kit Cart`,
+        tipLoaded: `${chartSpec.title} (.svg) staged — click to remove from Share Kit`,
+        sourcePluginId: "qualitative-studio",
+        sourcePluginName: "Qualitative Studio",
+        stageId: "l1.5",
+        buildAssets: async () => {
+          const rawSvg = chartSpec.getSvgForTheme(getTheme(container), { fullLabels: true });
+          const curSvg = typeof this.plugin.scrubExportText === "function"
+            ? await this.plugin.scrubExportText(rawSvg)
+            : rawSvg;
+          return [
             {
-              id: `qs-chart::${chartSpec.fileNameBase}`,
+              id: chartItemKey,
+              key: chartItemKey,
               title: chartSpec.title,
               fileName: `${chartSpec.fileNameBase}.svg`,
               ext: ".svg",
-              stageId: "l15",
+              stageId: "l1.5",
               collection: "Qualitative Studio",
               content: curSvg,
             },
-          ],
-          { sourceDoc: container.ownerDocument }
-        );
+          ];
+        },
       });
+      setTip(kitBtn, kitBtn.getAttribute("aria-label") || `Stage ${chartSpec.title} (.svg) in Share Kit`);
     };
 
     const getCardHeightMap = () => {
@@ -2514,13 +2606,23 @@ class QualitativeStudioView extends ItemView {
       await this.plugin.exportQdpxToVault();
       this.render();
     });
-    const qdpxCartBtn = qdpxActs.createEl("button", { type: "button", cls: "qs-btn", text: "🎁 Export .qdpx + Share Kit" });
-    setTip(qdpxCartBtn, "Export IRB-scrubbed REFI-QDA .qdpx project and stage it directly into the Command Center Share Kit Cart", "bottom");
-    qdpxCartBtn.addEventListener("click", async () => {
-      const outPath = await this.plugin.exportQdpxToVault();
-      if (outPath) await this.plugin.stagePathsInShareKit([outPath]);
-      this.render();
+    const qdpxCartBtn = qdpxActs.createEl("button", { type: "button", cls: "qs-btn", text: "🎁 + Share Kit (.qdpx)" });
+    bindObsidianShareKitToggle(qdpxCartBtn, this.app, {
+      matchItem: (it) => Boolean(it && /\.qdpx$/i.test(String(it.fileName || it.path || it.id || ""))),
+      labelIdle: "🎁 + Share Kit (.qdpx)",
+      labelLoaded: "✓ Share Kit (.qdpx)",
+      tipIdle: "Export IRB-scrubbed REFI-QDA .qdpx project and stage it directly into the Command Center Share Kit Cart",
+      tipLoaded: "REFI-QDA .qdpx project staged in Share Kit — click to remove",
+      sourcePluginId: "qualitative-studio",
+      sourcePluginName: "Qualitative Studio",
+      stageId: "l1.5",
+      buildAssets: async () => {
+        const outPath = await this.plugin.exportQdpxToVault();
+        return outPath ? [outPath] : [];
+      },
+      onToggled: () => this.render(),
     });
+    setTip(qdpxCartBtn, qdpxCartBtn.getAttribute("aria-label") || "Stage REFI-QDA .qdpx in Share Kit", "bottom");
 
     // Format Card 2: Inductive Codebook XML (.qdc)
     const qdcCard = cardsWrap.createDiv({ cls: "qs-format-card is-qdc" });
@@ -2537,13 +2639,24 @@ class QualitativeStudioView extends ItemView {
       await this.plugin.exportQdcToVault();
       this.render();
     });
-    const qdcCartBtn = qdcActs.createEl("button", { type: "button", cls: "qs-btn", text: "🎁 Export .qdc + Share Kit" });
-    setTip(qdcCartBtn, "Export REFI-QDA .qdc codebook XML and stage it directly into the Command Center Share Kit Cart", "bottom");
-    qdcCartBtn.addEventListener("click", async () => {
-      const outPath = await this.plugin.exportQdcToVault();
-      if (outPath) await this.plugin.stagePathsInShareKit([outPath]);
-      this.render();
+    const qdcCartBtn = qdcActs.createEl("button", { type: "button", cls: "qs-btn", text: "🎁 + Share Kit (.qdc)" });
+    const qdcTodayFile = `codebook-${new Date().toISOString().slice(0, 10)}.qdc`;
+    bindObsidianShareKitToggle(qdcCartBtn, this.app, {
+      fileName: qdcTodayFile,
+      labelIdle: "🎁 + Share Kit (.qdc)",
+      labelLoaded: "✓ Share Kit (.qdc)",
+      tipIdle: "Export REFI-QDA .qdc codebook XML and stage it directly into the Command Center Share Kit Cart",
+      tipLoaded: "REFI-QDA .qdc codebook staged in Share Kit — click to remove",
+      sourcePluginId: "qualitative-studio",
+      sourcePluginName: "Qualitative Studio",
+      stageId: "l1.5",
+      buildAssets: async () => {
+        const outPath = await this.plugin.exportQdcToVault();
+        return outPath ? [outPath] : [];
+      },
+      onToggled: () => this.render(),
     });
+    setTip(qdcCartBtn, qdcCartBtn.getAttribute("aria-label") || "Stage REFI-QDA .qdc in Share Kit", "bottom");
 
     const exportsPrefix = `${normalizePath(this.plugin.settings.exportsFolder || "_QDA_Exports")}/`.toLowerCase();
     const existingExports = this.app.vault
@@ -2555,12 +2668,29 @@ class QualitativeStudioView extends ItemView {
       const stageAllBtn = stageBar.createEl("button", {
         type: "button",
         cls: "qs-btn",
-        text: `🎁 Stage ${existingExports.length} Export${existingExports.length === 1 ? "" : "s"} to Share Kit`,
+        text: `🎁 + Share Kit (${existingExports.length})`,
       });
-      setTip(stageAllBtn, `Stage all ${existingExports.length} file(s) from ${this.plugin.settings.exportsFolder}/ into the Share Kit Cart`, "bottom");
-      stageAllBtn.addEventListener("click", async () => {
-        await this.plugin.stagePathsInShareKit(existingExports.map((f) => f.path));
+      const expPathSet = new Set(existingExports.map((f) => f.path));
+      const expNameSet = new Set(existingExports.map((f) => f.name));
+      bindObsidianShareKitToggle(stageAllBtn, this.app, {
+        matchItem: (it) =>
+          Boolean(
+            it &&
+              (expPathSet.has(it.path) ||
+                expPathSet.has(it.id) ||
+                expPathSet.has(it.relPath) ||
+                expNameSet.has(it.fileName))
+          ),
+        labelIdle: `🎁 + Share Kit (${existingExports.length})`,
+        labelLoaded: `✓ Share Kit (${existingExports.length})`,
+        tipIdle: `Stage all ${existingExports.length} file(s) from ${this.plugin.settings.exportsFolder}/ into the Share Kit Cart`,
+        tipLoaded: "Exported QDA artifacts staged in Share Kit — click to remove",
+        sourcePluginId: "qualitative-studio",
+        sourcePluginName: "Qualitative Studio",
+        stageId: "l1.5",
+        buildAssets: () => existingExports.map((f) => f.path),
       });
+      setTip(stageAllBtn, stageAllBtn.getAttribute("aria-label") || "Stage QDA exports in Share Kit", "bottom");
       const mdExports = existingExports.filter((f) => String(f.extension || "").toLowerCase() === "md");
       if (mdExports.length > 0) {
         const mdRow = expPanel.createDiv({ cls: "qs-chip-row" });
@@ -2641,9 +2771,10 @@ class QualitativeStudioView extends ItemView {
     if (vaultQdaFiles.length > 0) {
       const vSec = impPanel.createDiv({ cls: "qs-vault-qda-box" });
       vSec.createDiv({ cls: "qs-field-label", text: `Vault REFI-QDA Files (${vaultQdaFiles.length})` });
-      const vChips = vSec.createDiv({ cls: "qs-chip-row" });
+      const vChips = vSec.createDiv({ cls: "qs-chip-row qs-vault-qda-chips" });
       for (const vf of vaultQdaFiles.slice(0, 12)) {
-        const vb = vChips.createEl("button", { type: "button", cls: "qs-btn", text: `📄 ${vf.name}` });
+        const vb = vChips.createEl("button", { type: "button", cls: "qs-btn qs-vault-qda-btn" });
+        vb.createSpan({ cls: "qs-vault-qda-btn-lbl", text: `📄 ${vf.name}` });
         setTip(vb, `Preview & import ${vf.path}`);
         vb.addEventListener("click", () => void this.plugin.previewImportFromVault(vf.path));
       }
@@ -2805,21 +2936,25 @@ class QualitativeStudioSettingTab extends PluginSettingTab {
         })
       );
 
-    tagSet(new Setting(containerEl), "saturationWindow")
-      .setName("Saturation plateau window")
-      .setDesc("Consecutive documents with zero new codes required to flag a theoretical saturation plateau (2–6).")
-      .addDropdown((dd) => {
+    replaceSettingDropdownWithAvionicsSelect(
+      tagSet(new Setting(containerEl), "saturationWindow")
+        .setName("Saturation plateau window")
+        .setDesc("Consecutive documents with zero new codes required to flag a theoretical saturation plateau (2–6)."),
+      (dd) => {
         for (const w of [2, 3, 4, 5, 6]) dd.addOption(String(w), `${w} documents`);
         dd.setValue(String(this.plugin.settings.saturationWindow)).onChange(async (v) => {
           this.plugin.settings.saturationWindow = parseInt(v, 10) || 3;
           await this.plugin.saveSettings();
         });
-      });
+      },
+      { app: this.app }
+    );
 
-    tagSet(new Setting(containerEl), "cooccurrenceScope")
-      .setName("Default co-occurrence scope")
-      .setDesc("Count code pairs sharing the same segment or the same document.")
-      .addDropdown((dd) =>
+    replaceSettingDropdownWithAvionicsSelect(
+      tagSet(new Setting(containerEl), "cooccurrenceScope")
+        .setName("Default co-occurrence scope")
+        .setDesc("Count code pairs sharing the same segment or the same document."),
+      (dd) =>
         dd
           .addOption("segment", "Same segment")
           .addOption("document", "Same document")
@@ -2827,8 +2962,9 @@ class QualitativeStudioSettingTab extends PluginSettingTab {
           .onChange(async (v) => {
             this.plugin.settings.cooccurrenceScope = v;
             await this.plugin.saveSettings();
-          })
-      );
+          }),
+      { app: this.app }
+    );
 
     tagSet(new Setting(containerEl), "ingestNotetakerMarks")
       .setName("Index Note-Taker mark spans")

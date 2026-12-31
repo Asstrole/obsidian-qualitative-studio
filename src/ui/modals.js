@@ -3,6 +3,7 @@
 const { Modal, ButtonComponent, Notice, setIcon } = require("obsidian");
 const core = require("../core/qda-core.js");
 const { appendAporiaAtelierMark, appendSafeSvg, renderStudioLogoBentoSVG } = require("./bento-svg.js");
+const { createAvionicsSelect, createAvionicsRockerSwitch } = require("./pipeline-guide-ui.js");
 
 function getTheme(el) {
   const doc = el && el.ownerDocument ? el.ownerDocument : document;
@@ -164,14 +165,21 @@ class CodeRenameMergeModal extends Modal {
     });
     input.value = this.targetCode;
     input.setAttribute("aria-label", "Target code path");
-    inputWrap.createSpan({ cls: "qs-input-progress-status", text: "Scanning…" });
+    inputWrap.createSpan({ cls: "qs-input-progress-status aa-lcd-readout", text: "Scanning…" });
     const progTrack = inputWrap.createDiv({ cls: "qs-input-progress-track", attr: { "aria-hidden": "true" } });
     progTrack.createDiv({ cls: "qs-input-progress-bar" });
 
-    const cascadeWrap = form.createEl("label", { cls: "qs-inline-check" });
-    const cascadeCb = cascadeWrap.createEl("input", { type: "checkbox" });
-    cascadeCb.checked = this.cascade;
-    cascadeWrap.createSpan({ text: "Cascade rename/merge to child sub-codes" });
+    const cascadeRocker = createAvionicsRockerSwitch(form, {
+      label: "Cascade rename/merge to child sub-codes",
+      value: this.cascade,
+      onLabel: "ON",
+      offLabel: "OFF",
+      onChange: (val) => {
+        this.cascade = Boolean(val);
+        schedulePreview();
+      },
+    });
+    void cascadeRocker;
 
     const previewBox = contentEl.createDiv({ cls: "qs-preview-box" });
     const footer = contentEl.createDiv({ cls: "qs-modal-footer" });
@@ -277,10 +285,6 @@ class CodeRenameMergeModal extends Modal {
 
     input.addEventListener("input", () => {
       this.targetCode = input.value;
-      schedulePreview();
-    });
-    cascadeCb.addEventListener("change", () => {
-      this.cascade = cascadeCb.checked;
       schedulePreview();
     });
     confirmBtn.onClick(async () => {
@@ -497,13 +501,19 @@ class CodeSplitModal extends Modal {
         } else {
           subMeta.createSpan({ cls: "qs-muted", text: `${s.docTitle} · line ${s.lineNumber}` });
         }
-        const sel = row.createEl("select", { cls: "dropdown" });
-        sel.setAttribute("aria-label", `Target code for line ${s.lineNumber}`);
-        for (let bi = 0; bi < this.buckets.length; bi++) {
-          const b = this.buckets[bi];
-          const opt = sel.createEl("option", { value: b, text: `#${b}` });
-          if (this.assignments[s.id] === b) opt.selected = true;
-        }
+        const sel = createAvionicsSelect(row, {
+          app: this.app,
+          cls: "qs-split-avio-sel",
+          kicker: "TARGET",
+          heading: `Target Sub-Code (Line ${s.lineNumber})`,
+          ariaLabel: `Target code for line ${s.lineNumber}`,
+          value: this.assignments[s.id] || this.buckets[0] || "",
+          options: this.buckets.filter(Boolean).map((b) => ({
+            value: b,
+            label: `#${b}`,
+            swatchHex: core.deterministicColor(b),
+          })),
+        });
         segSelects.push({ segId: s.id, sel });
       }
     }
@@ -514,14 +524,14 @@ class CodeSplitModal extends Modal {
     const applyBtn = new ButtonComponent(footer).setButtonText("Apply split").setCta();
 
     const syncSelectOptions = () => {
+      const nextOpts = this.buckets.filter(Boolean).map((b) => ({
+        value: b,
+        label: `#${b}`,
+        swatchHex: core.deterministicColor(b),
+      }));
       for (const item of segSelects) {
         const curVal = this.assignments[item.segId];
-        item.sel.empty();
-        for (const b of this.buckets) {
-          if (!b) continue;
-          const opt = item.sel.createEl("option", { value: b, text: `#${b}` });
-          if (curVal === b) opt.selected = true;
-        }
+        item.sel.setAvionicsOptions(nextOpts, curVal);
       }
     };
 
@@ -1043,27 +1053,31 @@ class IrbShieldModal extends Modal {
         text: "Local-only mappings live in _IRB_Key_Local_Only/pseudonyms.json (auto-blocked by MCP, Share Kits, and Vault Fleet Sync). When armed, cloud LLMs, NotebookLM packets, REFI-QDA .qdpx, and Evidence Loom .docx exports are automatically hard-scrubbed.",
       });
 
-      const toggles = bodyEl.createDiv({ cls: "qs-row" });
-      const armBtn = toggles.createEl("button", {
-        type: "button",
-        cls: "qs-btn" + (store.enabled ? " mod-cta" : ""),
-        text: store.enabled ? "Shield: ARMED (Auto-Scrub Egress)" : "Shield: PAUSED",
-      });
-      armBtn.addEventListener("click", async () => {
-        store.enabled = !store.enabled;
-        await this.plugin.saveIrbStore(store);
-        renderBody();
+      const toggles = bodyEl.createDiv({ cls: "qs-row qs-irb-toggles-row" });
+      createAvionicsRockerSwitch(toggles, {
+        label: "Shield Auto-Scrub Egress",
+        value: Boolean(store.enabled),
+        onLabel: "ARMED",
+        offLabel: "PAUSED",
+        tip: "When armed, cloud LLMs, NotebookLM packets, REFI-QDA .qdpx, and Evidence Loom .docx exports automatically scrub real names",
+        onChange: async (val) => {
+          store.enabled = Boolean(val);
+          await this.plugin.saveIrbStore(store);
+          renderBody();
+        },
       });
 
-      const peekBtn = toggles.createEl("button", {
-        type: "button",
-        cls: "qs-btn" + (store.peekRealNamesLocally ? " mod-cta" : ""),
-        text: store.peekRealNamesLocally ? "Peek Real Names (Local Reading View): ON" : "Peek Real Names (Local Reading View): OFF",
-      });
-      peekBtn.addEventListener("click", async () => {
-        store.peekRealNamesLocally = !store.peekRealNamesLocally;
-        await this.plugin.saveIrbStore(store);
-        renderBody();
+      createAvionicsRockerSwitch(toggles, {
+        label: "Peek Real Names (Local Reading View)",
+        value: Boolean(store.peekRealNamesLocally),
+        onLabel: "ON",
+        offLabel: "OFF",
+        tip: "Preview real participant names visually in local Reading View while Markdown stays anonymized on disk",
+        onChange: async (val) => {
+          store.peekRealNamesLocally = Boolean(val);
+          await this.plugin.saveIrbStore(store);
+          renderBody();
+        },
       });
 
       const scanBtn = toggles.createEl("button", { type: "button", cls: "qs-btn", text: "Scan Vault for PII Candidates" });
@@ -1073,11 +1087,31 @@ class IrbShieldModal extends Modal {
       });
 
       // Manual entry row
-      const addRow = bodyEl.createDiv({ cls: "qs-row" });
-      const realIn = addRow.createEl("input", { type: "text", attr: { placeholder: "Real name / site (e.g. Dr. Elena Cruz)" } });
-      const pseudoIn = addRow.createEl("input", { type: "text", attr: { placeholder: "Pseudonym (auto e.g. [P01])" } });
-      const catSel = addRow.createEl("select");
-      for (const c of ["person", "site", "email", "phone"]) catSel.createEl("option", { value: c, text: c });
+      const addRow = bodyEl.createDiv({ cls: "qs-row qs-irb-add-row" });
+      const realIn = addRow.createEl("input", {
+        type: "text",
+        cls: "qs-input",
+        attr: { placeholder: "Real name / site (e.g. Jordan Rivera, Metro Art Archive)" },
+      });
+      const pseudoIn = addRow.createEl("input", {
+        type: "text",
+        cls: "qs-input",
+        attr: { placeholder: "Pseudonym (auto e.g. [P01])" },
+      });
+      const catSel = createAvionicsSelect(addRow, {
+        app: this.app,
+        cls: "qs-irb-cat-sel",
+        kicker: "TYPE",
+        heading: "PII Entity Category",
+        ariaLabel: "PII Entity Category",
+        value: "person",
+        options: [
+          { value: "person", label: "person" },
+          { value: "site", label: "site" },
+          { value: "email", label: "email" },
+          { value: "phone", label: "phone" },
+        ],
+      });
       const addBtn = addRow.createEl("button", { type: "button", cls: "qs-btn mod-cta", text: "+ Add Mapping" });
       addBtn.addEventListener("click", async () => {
         if (!realIn.value.trim()) return;
@@ -1090,11 +1124,14 @@ class IrbShieldModal extends Modal {
       });
 
       if (this.candidates.length > 0) {
-        bodyEl.createEl("h4", { text: `Detected PII Candidates (${this.candidates.length})` });
+        bodyEl.createDiv({
+          cls: "aa-engraved-section-head qs-irb-sec-head",
+          text: `DETECTED PII CANDIDATES (${this.candidates.length})`,
+        });
         for (const cand of this.candidates.slice(0, 20)) {
-          const card = bodyEl.createDiv({ cls: "qs-diff-card" });
+          const card = bodyEl.createDiv({ cls: "qs-diff-card qs-irb-diff-row" });
           card.createDiv({ cls: "qs-diff-path", text: `${cand.real}  ->  ${cand.suggestedPseudonym} (${cand.reason})` });
-          const appBtn = card.createEl("button", { type: "button", cls: "qs-btn mod-cta", text: "Approve" });
+          const appBtn = card.createEl("button", { type: "button", cls: "qs-btn", text: "Approve" });
           appBtn.addEventListener("click", async () => {
             const next = this.irbCore.upsertMapping(store, cand.real, cand.suggestedPseudonym, cand.category);
             Object.assign(store, next);
@@ -1105,12 +1142,15 @@ class IrbShieldModal extends Modal {
         }
       }
 
-      bodyEl.createEl("h4", { text: `Active Local Pseudonyms (${store.entries.length})` });
+      bodyEl.createDiv({
+        cls: "aa-engraved-section-head qs-irb-sec-head",
+        text: `ACTIVE LOCAL PSEUDONYMS (${store.entries.length})`,
+      });
       if (!store.entries.length) {
         bodyEl.createDiv({ cls: "qs-muted", text: "No pseudonym mappings stored yet. Scan your vault or add entries above." });
       } else {
         for (const ent of store.entries) {
-          const row = bodyEl.createDiv({ cls: "qs-diff-card" });
+          const row = bodyEl.createDiv({ cls: "qs-diff-card qs-irb-diff-row" });
           row.createDiv({ cls: "qs-diff-path", text: `${ent.real}  <->  ${ent.pseudonym} [${ent.category}]` });
           const rmBtn = row.createEl("button", { type: "button", cls: "qs-btn", text: "Remove" });
           rmBtn.addEventListener("click", async () => {
@@ -1127,7 +1167,7 @@ class IrbShieldModal extends Modal {
     renderBody();
 
     const footer = contentEl.createDiv({ cls: "qs-modal-footer" });
-    new ButtonComponent(footer).setButtonText("Close").setCta().onClick(() => this.close());
+    new ButtonComponent(footer).setButtonText("Close").onClick(() => this.close());
   }
 
   onClose() {

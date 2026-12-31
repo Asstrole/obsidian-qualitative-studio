@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.10] - 2027-01-01
+
+- 100% Wayland zero-<select> custom Avionics selectors across Codebook, Transcript, Saturation & IRB views, 4-Archetype Avionics de-pilling (5.5px tactile buttons, 4.5px recessed LCD chips, LED rockers), and 41-module in-suite Component Picker parity.
+
 ## [1.3.9] - 2026-12-31
 
 - Atomic .tmp/.bak cross-session Atelier Cart persistence with boot self-healing, harmonized Mode-1 6-Bay Studio cards & 2-way latched Share Kit toggles, and upward-flipped Suite Orb menu clearance.

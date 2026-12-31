@@ -3,7 +3,7 @@
 const STUDIO_TAB_BANNERS = {
   codebook: {
     id: "codebook",
-    label: "🌳 Codebook & segments",
+    label: "Codebook",
     kicker: "LAYER 1.5 · HIERARCHICAL CODING",
     title: "Codebook tree and coded segments",
     description:
@@ -12,7 +12,7 @@ const STUDIO_TAB_BANNERS = {
   },
   memos: {
     id: "memos",
-    label: "📝 Analytical memos",
+    label: "Memos",
     kicker: "REFLEXIVE INTERPRETATION",
     title: "Analytical memos and callouts",
     description:
@@ -21,7 +21,7 @@ const STUDIO_TAB_BANNERS = {
   },
   media: {
     id: "media",
-    label: "🎙️ Media & transcript",
+    label: "Transcript",
     kicker: "TIME-ALIGNED AUDIO & VIDEO",
     title: "Waveform and transcript coding",
     description:
@@ -30,7 +30,7 @@ const STUDIO_TAB_BANNERS = {
   },
   analytics: {
     id: "analytics",
-    label: "📊 Matrix & saturation",
+    label: "Matrix & Saturation",
     kicker: "STRUCTURE & NOVELTY TRACKING",
     title: "Co-occurrence matrix and saturation",
     description:
@@ -39,7 +39,7 @@ const STUDIO_TAB_BANNERS = {
   },
   triangulation: {
     id: "triangulation",
-    label: "⚖️ Triangulation",
+    label: "Triangulation",
     kicker: "EMPIRICAL × LITERATURE SYNTHESIS",
     title: "Empirical × Literature Triangulation Split Matrix",
     description:
@@ -48,7 +48,7 @@ const STUDIO_TAB_BANNERS = {
   },
   qdpx: {
     id: "qdpx",
-    label: "📦 REFI-QDA (.qdpx)",
+    label: "REFI-QDA",
     kicker: "INSTITUTIONAL INTEROPERABILITY",
     title: "REFI-QDA project and codebook exchange",
     description:
