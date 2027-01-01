@@ -1,6 +1,6 @@
 {
   "name": "obsidian-qualitative-studio",
-  "version": "1.3.10",
+  "version": "1.3.11",
   "description": "Plain-Markdown CAQDAS for desktop & mobile: hierarchical codebook tree with dry-run merge/split, analytical memos, synced audio/video waveform + .vtt/.srt transcript coding, co-occurrence heatmap, saturation curve, and REFI-QDA (.qdpx/.qdc).",
   "main": "main.js",
   "repository": {

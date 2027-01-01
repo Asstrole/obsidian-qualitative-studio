@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.11] - 2027-01-01
+
+- Synced 17-way Pipeline & Visual Studio Guide catalog (api._rev = 5: L0 Living Frontier/Chaser, L3 5-Lens Synthesis Matrix, L5 41-Module Picker) and updated GitHub README documentation & APA 7 / BibTeX metadata.
+
 ## [1.3.10] - 2027-01-01
 
 - 100% Wayland zero-<select> custom Avionics selectors across Codebook, Transcript, Saturation & IRB views, 4-Archetype Avionics de-pilling (5.5px tactile buttons, 4.5px recessed LCD chips, LED rockers), and 41-module in-suite Component Picker parity.

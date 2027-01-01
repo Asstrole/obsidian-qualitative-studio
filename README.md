@@ -11,11 +11,11 @@
 <img src="docs/layer-badge.svg" height="26" alt="L1.5 · CAQDAS">
 
 <p><strong>Layer 1.5 · CAQDAS Workbench Suite Plugin for Aporia Atelier</strong><br>
-<sub>Obsidian (Desktop &amp; Mobile) · <code>v1.3.4</code> · Local-First · Verbatim-Grounded · Companion: <a href="https://github.com/Asstrole/zotero-qualitative-studio">Zotero 7–11 Edition</a></sub></p>
+<sub>Obsidian (Desktop &amp; Mobile) · <code>v1.3.11</code> · Local-First · Verbatim-Grounded · Companion: <a href="https://github.com/Asstrole/zotero-qualitative-studio">Zotero 7–11 Edition</a></sub></p>
 
 <p><sub><a href="https://github.com/Asstrole/obsidian-taxonomy-zotero-sync">L0 · Zotero Desk</a> · <a href="https://github.com/Asstrole/zotero-library-sentinel">L0 · Sentinel</a> · <a href="https://github.com/Asstrole/obsidian-taxonomy-notetaker">L1 · Note-Taker</a> · <strong>L1.5 · Qualitative</strong> · <a href="https://github.com/Asstrole/obsidian-taxonomy-triage">L2 · Triage</a> · <a href="https://github.com/Asstrole/obsidian-taxonomy-constellation">L3 · Constellation</a> · <a href="https://github.com/Asstrole/obsidian-evidence-loom">L3.5 · Loom</a> · <a href="https://github.com/Asstrole/obsidian-citation-provenance">L4 · Provenance</a> · <a href="https://github.com/Asstrole/obsidian-atelier-organon">L5 · Organon</a> · <a href="https://github.com/Asstrole/obsidian-vault-fleet-sync">Fleet Sync</a> · <a href="https://github.com/Asstrole/aporia-atelier-mcp">MCP</a></sub></p>
 
-<p><sub><strong>Jump to:</strong> <a href="#whats-new-in-v130">What's New</a> · <a href="#installation">Install</a> · <a href="#interactive-000-playable-media--codebook-demo">60s Demo &amp; Quick Start</a> · <a href="#features">Features</a> · <a href="#privacy--offline-disclosure">Privacy &amp; Security</a> · <a href="TESTING.md">Testing &amp; Status</a> · <a href="#citing-in-academic-work-apa-7th--bibtex">Cite (APA 7)</a> · <a href="CHANGELOG.md">Changelog</a></sub></p>
+<p><sub><strong>Jump to:</strong> <a href="#whats-new-in-v1311">What's New</a> · <a href="#installation">Install</a> · <a href="#interactive-000-playable-media--codebook-demo">60s Demo &amp; Quick Start</a> · <a href="#features">Features</a> · <a href="#privacy--offline-disclosure">Privacy &amp; Security</a> · <a href="TESTING.md">Testing &amp; Status</a> · <a href="#citing-in-academic-work-apa-7th--bibtex">Cite (APA 7)</a> · <a href="CHANGELOG.md">Changelog</a></sub></p>
 
 </div>
 
@@ -41,6 +41,11 @@
 ![Qualitative Studio Architecture](docs/qualitative-studio-architecture.svg)
 
 ![IRB Pseudonymization Shield, Lincoln & Guba Reflexive Sankey & Empirical x Literature Triangulation](docs/irb-sankey-triangulation.svg)
+
+### What's New in v1.3.11
+
+- **`100%` Wayland Zero-`<select>` Avionics Selectors & 4-Archetype De-Pilling Across All 6 CAQDAS Tabs:** Replaced all native HTML `<select>` dropdowns across Codebook, Transcript, Saturation, Triangulation, REFI-QDA, and IRB Shield views with Dark/Light Avionics custom selectors (with Modal `Escape`-key popover isolation), and upgraded controls to `5.5px` tactile buttons, `4.5px` recessed LCD telemetry chips, and `[● Label | ON/OFF]` LED rockers.
+- **Hardened Letter↔Digit / `@citekey` IRB Scrubbing, Atomic `.tmp`/`.bak` Atelier Cart Persistence & Upgraded `[?]` Studio Guides:** Hardened shared `irb-shield-core.js` against camelCase and digit-suffixed citekey tokens (`Dillion2026`, `@citekey`), synced atomic `.tmp`/`.bak` cross-session `[🛒]` Atelier Cart persistence with `6-Bay` Studio Cards & 2-way latched `● ✓ Share Kit` toggles, synced the `41`-module in-suite Organon Component Picker, and refreshed in-suite `[?]` Visual Studio Guides.
 
 ### What's New in v1.3.0
 
@@ -126,14 +131,14 @@ Qualitative Studio makes **zero network requests**, sends no telemetry, bundles 
 Machine-readable citation metadata is available in [`CITATION.cff`](CITATION.cff) (used by GitHub's *Cite this repository* sidebar), and offline test scope plus Public Beta limitations are documented in [`TESTING.md`](TESTING.md).
 
 **APA 7th Edition (§10.10 Computer Software):**
-> Aporia Atelier. (2026). *Qualitative Studio* (Version 1.3.0) [Computer software]. https://github.com/Asstrole/obsidian-qualitative-studio
+> Aporia Atelier. (2026). *Qualitative Studio* (Version 1.3.11) [Computer software]. https://github.com/Asstrole/obsidian-qualitative-studio
 
 **BibTeX:**
 ```bibtex
 @software{aporia_atelier_obsidian_qualitative_studio_2026,
   author  = {{Aporia Atelier}},
   title   = {Qualitative Studio},
-  version = {1.3.0},
+  version = {1.3.11},
   year    = {2026},
   url     = {https://github.com/Asstrole/obsidian-qualitative-studio},
   license = {MIT}
