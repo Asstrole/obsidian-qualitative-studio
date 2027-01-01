@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.3.12] - 2027-01-01
+
+- **Illuminated Fuchsia Avionics Active Workspace Channel Tabs:** Upgraded `.qs-tab-btn.is-active` across all 6 CAQDAS workspace tabs with a `2.5px` glowing Fuchsia bottom rail, stage-tinted top/side rim, vertical gradient illumination, and high-contrast typography.
+- **Slim Avionics Sidebar Accordion Sync & Native Top-Tab Click-to-Fold:** Synced the `9`-way single-line sidebar accordion rack, content-aware bounded sidebar height auto-fit, dynamic `.status-bar` bottom clearance, and VS-Code-style click-to-fold on native Obsidian sidebar icon strips.
+
 ## [1.3.11] - 2027-01-01
 
 - Synced 17-way Pipeline & Visual Studio Guide catalog (api._rev = 5: L0 Living Frontier/Chaser, L3 5-Lens Synthesis Matrix, L5 41-Module Picker) and updated GitHub README documentation & APA 7 / BibTeX metadata.
